@@ -408,3 +408,4 @@ ef05c60b7a7523fef32523c4905d1a7d54155b4803dda84ffe6c11da085aa159  AccountData.js
 - [x] Added `DashboardPrefs.cs`: the Status, Last launch and Data columns can be hidden in Settings and are persisted in `dashboard.json`.
 - [x] Added the 0.04 changelog entry, release notes and version bump (`AppInfo.Version`, csproj `<Version>`).
 - [x] Debug build passes with 0 warnings and 0 errors.
+- [x] Published release v0.04: archive `RoManager-win-x64-v0.04.zip` (70.9 MB) and `sha256sums.txt`; `v0.03` and `v0.02` remain available.
