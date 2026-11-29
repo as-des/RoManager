@@ -35,6 +35,7 @@
 - Add accounts in seconds: sign in through a browser window or paste a cookie.
 - **Favourites** are highlighted and always stay at the top of the list.
 - **Search** by name and **sort** any column — click a header twice to reverse it.
+- Hide the Status, Last launch and Data columns in Settings and restore them later.
 - Multi-select for bulk actions: refresh, copy cookies, delete.
 
 ### Launching
@@ -58,7 +59,8 @@
   buttons, selection, tabs and highlights follow live, without a restart.
 - The Unbounded typeface for headings and controls, with full Cyrillic support.
 - English and Russian, switchable in Settings.
-- Built-in changelog, About section and update check.
+- Built-in changelog and About section.
+- Built-in updater: check for a new release in Settings → About and install it without reinstalling the app. The archive is verified by SHA-256 and your accounts and settings are preserved.
 
 ## Download
 

@@ -21,6 +21,8 @@ manager-session.json.*
 rom.log
 rom.log.*
 shader.json
+appearance.json
+dashboard.json
 ui.json
 /wv2/
 

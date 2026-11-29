@@ -36,6 +36,8 @@ public partial class App : Application
             // Accent and background blur are also applied before the window; otherwise
             // the first frame uses the default blue and waits to be repainted.
             AppearanceConfig.Load();
+            // Visible dashboard columns are also restored before the first frame.
+            DashboardPrefs.Load();
             AppearanceConfig.Changed += Appearance.Apply;
             Appearance.Apply();
             // The core does not create a session itself; the UI layer does it at startup (like MainFrame in 2.1.0).

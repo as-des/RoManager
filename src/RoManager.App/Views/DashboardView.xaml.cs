@@ -51,6 +51,7 @@ public sealed partial class DashboardView : UserControl
     public DashboardView()
     {
         InitializeComponent();
+        ApplyColumnVisibility();
         ApplyLanguage();
         Loaded += (_, _) =>
         {
@@ -63,6 +64,15 @@ public sealed partial class DashboardView : UserControl
         // theme brushes update themselves.
         UiEvents.AppearanceChanged += () => DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsLoaded) return;
+            Reload();
+            ApplyManageLayout(animate: false);
+        });
+
+        // Column visibility is changed from Settings and applied immediately.
+        DashboardPrefs.Changed += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyColumnVisibility();
             if (!IsLoaded) return;
             Reload();
             ApplyManageLayout(animate: false);
@@ -117,6 +127,28 @@ public sealed partial class DashboardView : UserControl
     }
 
     /* ---------- table ---------- */
+
+    /** Shows or hides the optional columns and keeps the header in sync with rows. */
+    void ApplyColumnVisibility()
+    {
+        ApplyColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, 16);
+        ApplyColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, 25);
+        ApplyColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, 25);
+
+        // A hidden column cannot stay the active sort: fall back to the name.
+        if (!DashboardPrefs.ShowStatus && _sortColumn == "status") _sortColumn = "name";
+        if (!DashboardPrefs.ShowLast && _sortColumn == "last") _sortColumn = "name";
+        if (!DashboardPrefs.ShowData && _sortColumn == "data") _sortColumn = "name";
+        UpdateSortIcons();
+    }
+
+    static void ApplyColumn(ColumnDefinition column, FrameworkElement header, bool visible, double starWidth)
+    {
+        column.Width = visible
+            ? new GridLength(starWidth, GridUnitType.Star)
+            : new GridLength(0);
+        header.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void Reload()
     {
@@ -262,9 +294,18 @@ public sealed partial class DashboardView : UserControl
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.ShowStatus ? new GridLength(16, GridUnitType.Star) : new GridLength(0),
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.ShowLast ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.ShowData ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
+        });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
 
         // Checkbox
@@ -303,52 +344,61 @@ public sealed partial class DashboardView : UserControl
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
 
-        var status = new StackPanel
+        if (DashboardPrefs.ShowStatus)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        status.Children.Add(new Ellipse
-        {
-            Width = 7,
-            Height = 7,
-            Fill = (Brush)Application.Current.Resources[account.Online ? "AppSuccess" : "AppMuted"],
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        status.Children.Add(new TextBlock
-        {
-            Text = Strings.I[account.Online ? "dash.online" : "dash.offline"],
-            Foreground = TextBrush,
-            FontSize = 13.5,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        Grid.SetColumn(status, 2);
-        grid.Children.Add(status);
+            var status = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0),
+            };
+            status.Children.Add(new Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                Fill = (Brush)Application.Current.Resources[account.Online ? "AppSuccess" : "AppMuted"],
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            status.Children.Add(new TextBlock
+            {
+                Text = Strings.I[account.Online ? "dash.online" : "dash.offline"],
+                Foreground = TextBrush,
+                FontSize = 13.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            Grid.SetColumn(status, 2);
+            grid.Children.Add(status);
+        }
 
-        var last = new TextBlock
+        if (DashboardPrefs.ShowLast)
         {
-            Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
-            Foreground = MutedBrush,
-            FontSize = 13.5,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        Grid.SetColumn(last, 3);
-        grid.Children.Add(last);
+            var last = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
+                Foreground = MutedBrush,
+                FontSize = 13.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 0, 10, 0),
+            };
+            Grid.SetColumn(last, 3);
+            grid.Children.Add(last);
+        }
 
-        var data = new TextBlock
+        if (DashboardPrefs.ShowData)
         {
-            Text = Strings.I[account.DataOk ? "dash.dataOk" : "dash.dataOld"],
-            Foreground = (Brush)Application.Current.Resources[account.DataOk ? "AppSuccess" : "AppWarning"],
-            FontSize = 13.5,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        Grid.SetColumn(data, 4);
-        grid.Children.Add(data);
+            var data = new TextBlock
+            {
+                Text = Strings.I[account.DataOk ? "dash.dataOk" : "dash.dataOld"],
+                Foreground = (Brush)Application.Current.Resources[account.DataOk ? "AppSuccess" : "AppWarning"],
+                FontSize = 13.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            Grid.SetColumn(data, 4);
+            grid.Children.Add(data);
+        }
 
         // Favourite: star in the last column.
         var star = new Border

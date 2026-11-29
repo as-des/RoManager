@@ -137,6 +137,13 @@ public sealed class Strings
         ["settings.speedHint"] = (
             "Скорость анимации от {0} до {1}; 1.00× — как в оригинале. Фон применяется сразу после сохранения.",
             "Animation speed from {0} to {1}; 1.00× is the original. The background applies right after saving."),
+        ["settings.columns"] = ("Столбцы таблицы", "Table columns"),
+        ["settings.colStatus"] = ("Столбец «Статус»", "Status column"),
+        ["settings.colLast"] = ("Столбец «Последний запуск»", "Last launch column"),
+        ["settings.colData"] = ("Столбец «Данные»", "Data column"),
+        ["settings.columnsHint"] = (
+            "Скрытые столбцы можно вернуть в любой момент. Изменения применяются сразу.",
+            "Hidden columns can be restored at any time. Changes apply immediately."),
         ["settings.blur"] = ("Размытие фона", "Background blur"),
         ["settings.blurHint"] = (
             "0 — резкий фон, 36 — максимальное размытие. Применяется после сохранения.",
@@ -159,6 +166,15 @@ public sealed class Strings
             "Релизов на GitHub пока нет — проверка недоступна.",
             "There are no GitHub releases yet, so the check is unavailable."),
         ["settings.updateFailed"] = ("Не удалось проверить обновления.", "Could not check for updates."),
+        ["settings.updateButton"] = ("Обновить", "Update"),
+        ["settings.updateDownloading"] = ("Скачиваю обновление… {0}%", "Downloading the update… {0}%"),
+        ["settings.updateVerifying"] = ("Проверяю целостность архива…", "Verifying the archive…"),
+        ["settings.updateExtracting"] = ("Распаковываю архив…", "Extracting the archive…"),
+        ["settings.updateInstalling"] = ("Устанавливаю обновление…", "Installing the update…"),
+        ["settings.updateRestarting"] = (
+            "Обновление готово. Приложение перезапустится автоматически.",
+            "The update is ready. The app will restart automatically."),
+        ["settings.updateInstallFailed"] = ("Не удалось установить обновление: ", "Could not install the update: "),
         ["settings.changelog"] = ("История обновлений", "Changelog"),
         ["changelog.title"] = ("История обновлений", "Changelog"),
 

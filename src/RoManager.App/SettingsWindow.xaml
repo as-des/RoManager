@@ -61,6 +61,18 @@
                     </Grid>
                     <TextBlock x:Name="AccentHint" Style="{StaticResource AppRowHint}" Margin="0,0,0,14" />
 
+                    <TextBlock x:Name="ColumnsTitle" Style="{StaticResource AppSectionTitle}" Margin="0,8,0,10" />
+                    <StackPanel Spacing="4">
+                        <CheckBox x:Name="ShowStatusColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                        <CheckBox x:Name="ShowLastColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                        <CheckBox x:Name="ShowDataColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                    </StackPanel>
+                    <TextBlock x:Name="ColumnsHint" Style="{StaticResource AppRowHint}"
+                               TextWrapping="Wrap" Margin="0,6,0,14" />
+
                     <Border x:Name="LockBanner" Background="#FF1A1A10" BorderBrush="#FF3A3418"
                             BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,4,0,4"
                             Visibility="Collapsed">
@@ -282,6 +294,13 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE895;" FontSize="16" />
                                 <TextBlock x:Name="CheckUpdatesText" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="UpdateNowButton" Style="{StaticResource AppPrimaryButton}"
+                                Padding="14,8" Click="OnInstallUpdate" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE896;" FontSize="16" />
+                                <TextBlock x:Name="UpdateNowText" />
                             </StackPanel>
                         </Button>
                     </StackPanel>

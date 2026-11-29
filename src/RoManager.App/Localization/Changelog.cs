@@ -1,8 +1,8 @@
 namespace RoManager.App.Localization;
 
 /**
- * История обновлений из frontend/src/changelog.ts (2.1.0).
- * Показывается по кнопке версии в нижней панели.
+ * Changelog data from frontend/src/changelog.ts (2.1.0).
+ * Shown from the version button in the status bar.
  */
 public sealed record ChangelogEntry(
     string Version,
@@ -15,6 +15,23 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
+        new("0.04", "29 ноября 2026", "November 29, 2026",
+            new[]
+            {
+                "Появилось обновление прямо из программы: в настройках, раздел «О приложении», нажмите «Проверить обновления», а затем «Обновить».",
+                "Архив скачивается с GitHub, проверяется по SHA-256 из sha256sums.txt и распаковывается на место старой версии. Приложение перезапускается само.",
+                "Данные аккаунтов, ключевой файл, сохранённая сессия и настройки интерфейса при обновлении не перезаписываются.",
+                "Столбцы таблицы «Статус», «Последний запуск» и «Данные» можно скрыть в настройках и вернуть в любой момент.",
+                "Версия обновлена до 0.04.",
+            },
+            new[]
+            {
+                "The app can now update itself: in Settings, About, press Check for updates and then Update.",
+                "The archive is downloaded from GitHub, verified against the SHA-256 in sha256sums.txt and unpacked over the old version. The app restarts by itself.",
+                "Account data, the key file, the saved session and interface settings are never overwritten by an update.",
+                "The Status, Last launch and Data table columns can be hidden in Settings and restored at any time.",
+                "Version bumped to 0.04.",
+            }),
         new("0.03", "25 ноября 2026", "November 25, 2026",
             new[]
             {

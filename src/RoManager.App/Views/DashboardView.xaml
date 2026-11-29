@@ -66,9 +66,9 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="40" />
                             <ColumnDefinition Width="34*" />
-                            <ColumnDefinition Width="16*" />
-                            <ColumnDefinition Width="25*" />
-                            <ColumnDefinition Width="25*" />
+                            <ColumnDefinition x:Name="ColStatusWidth" Width="16*" />
+                            <ColumnDefinition x:Name="ColLastWidth" Width="25*" />
+                            <ColumnDefinition x:Name="ColDataWidth" Width="25*" />
                             <ColumnDefinition Width="34" />
                         </Grid.ColumnDefinitions>
 
@@ -82,7 +82,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderStatus" Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortStatus">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <TextBlock x:Name="ColStatus" Style="{StaticResource AppCaption}" />
@@ -92,7 +92,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="3" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderLast" Grid.Column="3" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortLast">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <TextBlock x:Name="ColLast" Style="{StaticResource AppCaption}" />
@@ -102,7 +102,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="4" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderData" Grid.Column="4" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortData">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <TextBlock x:Name="ColData" Style="{StaticResource AppCaption}" />

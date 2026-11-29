@@ -16,9 +16,14 @@ Response within 7 days; fix and release as soon as possible.
 |---|---|---|
 | `rom-key.json` | salt, KDF parameters, `check` (HMAC of the key) | stored locally, does not contain passphrase/PIN |
 | `AccountData.json` | Roblox accounts (cookies, names, settings) | AES-256-GCM + PBKDF2-SHA256 (v2) |
+| `manager-session.json` | saved key file and sign-in code for auto-unlock | DPAPI, current Windows user |
 | `shader.json` | background colors and speed | **not encrypted** — contains no secrets |
+| `appearance.json` | accent color and interface blur | **not encrypted** — contains no secrets |
+| `dashboard.json` | visible table columns | **not encrypted** — contains no secrets |
+| `ui.json` | interface language | **not encrypted** — contains no secrets |
 | `rom.log` | technical log | **does not contain** passphrase, PIN, or cookies |
 | `wv2/` | WebView2 profile | local Chromium data |
+| `chrome-win64/` | optional portable Chrome used for sign-in | local browser data |
 
 The encryption key is not stored on disk in plain text: it is derived from the key file + passphrase (2 words) + PIN (4–6 digits) via PBKDF2-SHA256 and exists only in process memory. The `check` in the key file is an HMAC of the key, not the key itself.
 
@@ -28,6 +33,16 @@ The encryption key is not stored on disk in plain text: it is derived from the k
   `check = HMAC-SHA256(key, "rom-v2-check")`, AAD bound to `keyId`.
 - **v1 (compatibility):** AES-256-CBC, PBKDF2-SHA256 with 150,000 iterations.
   Old keys and stores continue to open and save in their original format.
+
+## Updates
+
+- The updater contacts only `api.github.com` and the official `as-des/RoManager` release assets.
+- The archive is downloaded over HTTPS and its SHA-256 is checked against the `sha256sums.txt`
+  published with the same release before anything is extracted.
+- Release archives are built by GitHub Actions; build provenance is published as an attestation.
+  The updater does not verify the attestation itself; download from the official repository only.
+- User data listed above is never overwritten by an update. The files are replaced after the
+  running process exits, and the app relaunches automatically.
 
 ## Threat model and limitations
 

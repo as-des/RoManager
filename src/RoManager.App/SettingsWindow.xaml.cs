@@ -28,6 +28,7 @@ public sealed partial class SettingsWindow : Window
     static readonly SolidColorBrush TabIdleFg = new(Color.FromArgb(0xFF, 0xAA, 0xAA, 0xAA));
 
     bool _unlocked;
+    bool _loadingColumns;
 
     public SettingsWindow()
     {
@@ -96,6 +97,12 @@ public sealed partial class SettingsWindow : Window
         AccentLabel.Text = s["settings.accent"];
         AccentHint.Text = s["settings.accentHint"];
 
+        ColumnsTitle.Text = s["settings.columns"].ToUpperInvariant();
+        ShowStatusColumnCheck.Content = s["settings.colStatus"];
+        ShowLastColumnCheck.Content = s["settings.colLast"];
+        ShowDataColumnCheck.Content = s["settings.colData"];
+        ColumnsHint.Text = s["settings.columnsHint"];
+
         ManagerSessionTitle.Text = s["settings.managerSession"].ToUpperInvariant();
         SaveSessionCheck.Content = s["settings.saveSession"];
         SessionDaysLabel.Text = s["settings.sessionDays"];
@@ -147,6 +154,7 @@ public sealed partial class SettingsWindow : Window
         AboutDescription.Text = s["settings.aboutDesc"];
         GitHubButtonText.Text = s["settings.github"];
         CheckUpdatesText.Text = s["settings.checkUpdates"];
+        UpdateNowText.Text = s["settings.updateButton"];
         VersionLabel.Text = s["settings.version"];
         LicenseLabel.Text = s["settings.license"];
         LicenseValue.Text = "MIT";
@@ -166,17 +174,8 @@ public sealed partial class SettingsWindow : Window
     /* ---------- About ---------- */
 
     const string RepoUrl = AppInfo.RepoUrl;
-    const string ReleasesApi = AppInfo.ReleasesApi;
 
-    static readonly HttpClient Http = CreateHttp();
-
-    static HttpClient CreateHttp()
-    {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("RoManager/1.0");
-        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        return http;
-    }
+    UpdateRelease _pendingUpdate;
 
     async void OnOpenGitHub(object sender, RoutedEventArgs e)
     {
@@ -188,27 +187,29 @@ public sealed partial class SettingsWindow : Window
     {
         var s = Strings.I;
         CheckUpdatesButton.IsEnabled = false;
+        UpdateNowButton.Visibility = Visibility.Collapsed;
+        _pendingUpdate = null;
         UpdateStatus.Text = s["settings.updateChecking"];
 
         try
         {
-            using var response = await Http.GetAsync(ReleasesApi);
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            var release = await Updater.FindLatestAsync();
+            var local = Updater.ParseVersion(AppInfo.Version);
+
+            if (release == null)
             {
                 UpdateStatus.Text = s["settings.updateNoReleases"];
-                return;
             }
-
-            response.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            string tag = doc.RootElement.TryGetProperty("tag_name", out var value) ? value.GetString() : null;
-
-            var remote = ParseVersion(tag);
-            var local = ParseVersion(CurrentVersion());
-            if (remote != null && local != null && remote > local)
-                UpdateStatus.Text = s.F("settings.updateAvailable", tag);
+            else if (local != null && release.Version > local)
+            {
+                _pendingUpdate = release;
+                UpdateStatus.Text = s.F("settings.updateAvailable", release.Tag);
+                UpdateNowButton.Visibility = Visibility.Visible;
+            }
             else
+            {
                 UpdateStatus.Text = s["settings.updateUpToDate"];
+            }
         }
         catch (Exception ex)
         {
@@ -221,16 +222,30 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    static string CurrentVersion() => AppInfo.Version;
-
-    /** "v1.2.3-beta" → Version(1,2,3). */
-    static Version ParseVersion(string text)
+    async void OnInstallUpdate(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var trimmed = text.Trim().TrimStart('v', 'V');
-        int cut = trimmed.IndexOfAny(new[] { '-', '+', ' ' });
-        if (cut > 0) trimmed = trimmed[..cut];
-        return Version.TryParse(trimmed, out var version) ? version : null;
+        if (_pendingUpdate == null) return;
+
+        var s = Strings.I;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateNowButton.IsEnabled = false;
+
+        try
+        {
+            var progress = new Progress<string>(text => UpdateStatus.Text = text);
+            await Updater.InstallAsync(_pendingUpdate, progress);
+
+            UpdateStatus.Text = s["settings.updateRestarting"];
+            await Task.Delay(900);
+            Application.Current.Exit();
+        }
+        catch (Exception ex)
+        {
+            App.Dump("InstallUpdate", ex);
+            UpdateStatus.Text = s["settings.updateInstallFailed"] + ex.Message;
+            CheckUpdatesButton.IsEnabled = true;
+            UpdateNowButton.IsEnabled = true;
+        }
     }
 
     /* ---------- access state ---------- */
@@ -378,6 +393,27 @@ public sealed partial class SettingsWindow : Window
         {
             App.Dump("LoadSettings", ex);
         }
+
+        LoadColumnSettings();
+    }
+
+    void LoadColumnSettings()
+    {
+        _loadingColumns = true;
+        ShowStatusColumnCheck.IsChecked = DashboardPrefs.ShowStatus;
+        ShowLastColumnCheck.IsChecked = DashboardPrefs.ShowLast;
+        ShowDataColumnCheck.IsChecked = DashboardPrefs.ShowData;
+        _loadingColumns = false;
+    }
+
+    /** Column visibility applies immediately and survives a restart. */
+    void OnColumnToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingColumns) return;
+        DashboardPrefs.Save(
+            ShowStatusColumnCheck.IsChecked == true,
+            ShowLastColumnCheck.IsChecked == true,
+            ShowDataColumnCheck.IsChecked == true);
     }
 
     static int IntFromText(TextBox box, int fallback)

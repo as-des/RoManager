@@ -398,3 +398,13 @@ ef05c60b7a7523fef32523c4905d1a7d54155b4803dda84ffe6c11da085aa159  AccountData.js
 - [x] Release notes `.github/releases/v0.02.md` and `v0.03.md` are English-only; the live GitHub release bodies were updated. Both releases remain published.
 - [x] Removed stale `design/offer.html` references after the reference folder was deleted.
 - [x] Debug build passes with 0 warnings and 0 errors.
+
+## 2026-11-29 — built-in updater and configurable columns
+
+- [x] Added `Updater.cs`: reads the latest GitHub release, selects the `RoManager-win-x64-*.zip` asset, downloads it, verifies the SHA-256 from `sha256sums.txt`, extracts it and starts a detached script.
+- [x] The apply script waits for the running process to exit, copies the new files over the old ones with robocopy, relaunches `RoManager.exe` and cleans the staging folder.
+- [x] User data is excluded from the copy: `AccountData.json`, `rom-key.json`, `manager-session.json`, `ui.json`, `shader.json`, `appearance.json`, `dashboard.json`, `rom.log`, `wv2/` and `chrome-win64/`.
+- [x] Settings → About now shows an Update button when a newer release is available; progress and verification states are localised.
+- [x] Added `DashboardPrefs.cs`: the Status, Last launch and Data columns can be hidden in Settings and are persisted in `dashboard.json`.
+- [x] Added the 0.04 changelog entry, release notes and version bump (`AppInfo.Version`, csproj `<Version>`).
+- [x] Debug build passes with 0 warnings and 0 errors.
