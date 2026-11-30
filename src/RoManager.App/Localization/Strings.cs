@@ -83,7 +83,6 @@ public sealed class Strings
         // настройки
         ["settings.title"] = ("Настройки — RoManager", "Settings — RoManager"),
         ["settings.tabs.general"] = ("Общие", "General"),
-        ["settings.tabs.developer"] = ("Разработчик", "Developer"),
         ["settings.tabs.misc"] = ("Разное", "Miscellaneous"),
         ["settings.interface"] = ("Интерфейс", "Interface"),
         ["settings.language"] = ("Язык интерфейса", "Interface language"),
@@ -91,6 +90,10 @@ public sealed class Strings
         ["settings.accentHint"] = (
             "Цвет кнопок, выделения и активных элементов. Применяется после сохранения.",
             "Colour of buttons, selection and active elements. Applies after saving."),
+        ["settings.fontScale"] = ("Размер шрифта", "Font size"),
+        ["settings.fontScaleHint"] = (
+            "Общий множитель для текста интерфейса: 100% — обычный размер. Применяется после сохранения.",
+            "Global multiplier for interface text: 100% is the normal size. Applies after saving."),
         ["settings.animatedBg"] = ("Анимированный фон", "Animated background"),
         ["settings.session"] = ("Сессия и аккаунты", "Session & accounts"),
         ["settings.managerSession"] = ("Вход в менеджер", "Manager sign-in"),
@@ -114,7 +117,7 @@ public sealed class Strings
             "Enable while Roblox is closed: the app holds the ROBLOX_singletonMutex system mutex. If Roblox is already running, the setting applies after you close it and save again."),
         ["settings.appliedHint"] = ("Некоторые настройки применяются сразу, другие — при следующем запуске.",
                                     "Some settings apply immediately, others on the next launch."),
-        ["settings.debug"] = ("Отладка", "Debugging"),
+        ["settings.devTools"] = ("Dev-tools", "Dev-tools"),
         ["settings.devLog"] = ("Писать подробный лог (rom.log)", "Write a detailed log (rom.log)"),
         ["settings.devLogHint"] = ("Влияет на мировые исключения и вывод в файл лога.",
                                    "Affects global exceptions and log file output."),

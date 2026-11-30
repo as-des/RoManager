@@ -57,6 +57,7 @@
   background.
 - Adjustable background blur and accent colour: pick any accent and the
   buttons, selection, tabs and highlights follow live, without a restart.
+- Global font-size multiplier from 80% to 140% in Settings → Miscellaneous.
 - The Unbounded typeface for headings and controls, with full Cyrillic support.
 - English and Russian, switchable in Settings.
 - Built-in changelog and About section.
@@ -146,7 +147,7 @@ and the workflow run that produced it.
 
 ## Versioning
 
-The current version is **0.03** (release tag `v0.03`). Earlier `pre-0.01` / `pre-0.02` releases are
+The current version is **0.05** (release tag `v0.05`). Earlier `pre-0.01` / `pre-0.02` releases are
 from the first generation of the app; `v0.01` and later are the current
 C# / WinUI 3 line. Full history is available in the changelog inside the app.
 

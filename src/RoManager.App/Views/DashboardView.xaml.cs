@@ -191,6 +191,7 @@ public sealed partial class DashboardView : UserControl
         }
 
         AccountList.Children.Add(BuildSpacer());
+        FontScale.Apply(AccountList);
         UpdateControls(accounts);
     }
 

@@ -18,7 +18,7 @@ Response within 7 days; fix and release as soon as possible.
 | `AccountData.json` | Roblox accounts (cookies, names, settings) | AES-256-GCM + PBKDF2-SHA256 (v2) |
 | `manager-session.json` | saved key file and sign-in code for auto-unlock | DPAPI, current Windows user |
 | `shader.json` | background colors and speed | **not encrypted** — contains no secrets |
-| `appearance.json` | accent color and interface blur | **not encrypted** — contains no secrets |
+| `appearance.json` | accent color, interface blur and font scale | **not encrypted** — contains no secrets |
 | `dashboard.json` | visible table columns | **not encrypted** — contains no secrets |
 | `ui.json` | interface language | **not encrypted** — contains no secrets |
 | `rom.log` | technical log | **does not contain** passphrase, PIN, or cookies |

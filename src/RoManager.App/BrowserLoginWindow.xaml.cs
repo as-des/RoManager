@@ -32,6 +32,7 @@ public sealed partial class BrowserLoginWindow : Window
     public BrowserLoginWindow()
     {
         InitializeComponent();
+        FontScale.Apply(Content as DependencyObject);
         Title = Strings.I["login.title"];
         LoadingText.Text = Strings.I["login.loading"];
 

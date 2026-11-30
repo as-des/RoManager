@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace RoManager.Core;
 
 /**
- * Interface appearance: accent colour and background blur.
+ * Interface appearance: accent colour, background blur and font scale.
  *
  * Stored unencrypted in appearance.json next to the exe, like shader.json, so
  * the look applies before the vault is unlocked. The UI layer (Appearance.cs)
@@ -14,12 +14,17 @@ public sealed class AppearanceSettings
 {
     public string Accent { get; set; } = "#3b82f6";
     public double Blur { get; set; } = 14;
+    /** Global multiplier for interface text. 1.0 is the normal size. */
+    public double FontScale { get; set; } = 1.0;
 }
 
 public static class AppearanceConfig
 {
     public const double BlurMin = 0;
     public const double BlurMax = 36;
+    public const double FontScaleMin = 0.8;
+    public const double FontScaleMax = 1.4;
+    public const double FontScaleStep = 0.05;
     public const string DefaultAccent = "#3b82f6";
 
     static readonly Regex Hex = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
@@ -45,6 +50,7 @@ public static class AppearanceConfig
                 {
                     if (parsed.Accent != null) s.Accent = parsed.Accent;
                     s.Blur = parsed.Blur;
+                    s.FontScale = parsed.FontScale;
                 }
             }
         }
@@ -75,6 +81,10 @@ public static class AppearanceConfig
         s.Accent = Hex.IsMatch(s.Accent ?? "") ? s.Accent.ToLowerInvariant() : DefaultAccent;
         if (!double.IsFinite(s.Blur)) s.Blur = 14;
         s.Blur = Math.Clamp(s.Blur, BlurMin, BlurMax);
+
+        if (!double.IsFinite(s.FontScale) || s.FontScale <= 0) s.FontScale = 1.0;
+        s.FontScale = Math.Clamp(s.FontScale, FontScaleMin, FontScaleMax);
+        s.FontScale = Math.Round(s.FontScale / FontScaleStep) * FontScaleStep;
     }
 
     public static bool IsHex(string value) => Hex.IsMatch(value ?? "");

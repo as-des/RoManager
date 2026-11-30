@@ -24,6 +24,7 @@ public sealed partial class AddAccountWindow : Window
     public AddAccountWindow()
     {
         InitializeComponent();
+        FontScale.Apply(Content as DependencyObject);
 
         var s = Strings.I;
         Title = s["add.title"];
@@ -39,7 +40,10 @@ public sealed partial class AddAccountWindow : Window
 
         if (AppWindow is { } window)
         {
-            window.Resize(new SizeInt32(Width, Height));
+            // Dialog boxes keep their proportions when the font is scaled.
+            int width = (int)Math.Round(Width * FontScale.Current);
+            int height = (int)Math.Round(Height * FontScale.Current);
+            window.Resize(new SizeInt32(width, height));
             var iconPath = Path.Combine(AppContext.BaseDirectory, "app.ico");
             if (File.Exists(iconPath)) window.SetIcon(iconPath);
             if (window.Presenter is OverlappedPresenter presenter)
@@ -52,8 +56,8 @@ public sealed partial class AddAccountWindow : Window
             // Centred on the main window, like a regular dialog.
             if (App.Window?.AppWindow is { } main)
             {
-                int x = main.Position.X + (main.Size.Width - Width) / 2;
-                int y = main.Position.Y + (main.Size.Height - Height) / 2;
+                int x = main.Position.X + (main.Size.Width - width) / 2;
+                int y = main.Position.Y + (main.Size.Height - height) / 2;
                 window.Move(new PointInt32(Math.Max(0, x), Math.Max(0, y)));
             }
         }

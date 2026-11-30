@@ -409,3 +409,13 @@ ef05c60b7a7523fef32523c4905d1a7d54155b4803dda84ffe6c11da085aa159  AccountData.js
 - [x] Added the 0.04 changelog entry, release notes and version bump (`AppInfo.Version`, csproj `<Version>`).
 - [x] Debug build passes with 0 warnings and 0 errors.
 - [x] Published release v0.04: archive `RoManager-win-x64-v0.04.zip` (70.9 MB) and `sha256sums.txt`; `v0.03` and `v0.02` remain available.
+
+## 2026-11-30 — global font scale and reorganised Settings
+
+- [x] Added `FontScale` to `appearance.json` (`AppearanceConfig`), default `1.0`, range `0.8`–`1.4`, step `0.05`; values are clamped and snapped on load and save.
+- [x] Added `FontScale.cs`: walks the logical tree, captures each element's original size once via `ConditionalWeakTable` and applies the multiplier, so repeated applies never compound and rebuilt dashboard rows keep the current scale.
+- [x] Applied the scale in the main window, Settings, AddAccount, DeleteAccount, BrowserLogin and after `DashboardView.Reload`.
+- [x] Settings reworked: the Developer tab is removed; the About section (version, licence, data folder, GitHub and updater) moved to General; accent, language, font size, columns, Presence, FPS and background moved to Miscellaneous.
+- [x] Detailed logging moved to General → Dev-tools; RU/EN strings added for the font slider, its hint and the Dev-tools heading.
+- [x] Added the 0.05 changelog entry, English release notes `.github/releases/v0.05.md` and version bump (`AppInfo.Version`, csproj `<Version>`); README, README.ru and SECURITY updated.
+- [x] Debug build passes with 0 warnings and 0 errors; Settings verified at 130–140% font scale.

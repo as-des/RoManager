@@ -16,7 +16,6 @@
         <Border Grid.Row="0" Padding="16,12" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="GeneralTab" Style="{StaticResource AppTabButton}" Click="OnTabGeneral" />
-                <Button x:Name="DeveloperTab" Style="{StaticResource AppTabButton}" Click="OnTabDeveloper" />
                 <Button x:Name="MiscTab" Style="{StaticResource AppTabButton}" Click="OnTabMisc" />
             </StackPanel>
         </Border>
@@ -32,49 +31,8 @@
                 <!-- General -->
                 <StackPanel x:Name="GeneralPane" MaxWidth="620" HorizontalAlignment="Left" Spacing="0">
 
-                    <TextBlock x:Name="InterfaceTitle" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,10" />
-
-                    <Grid Margin="0,0,0,14">
-                        <TextBlock x:Name="LanguageLabel" Style="{StaticResource AppRowTitle}" />
-                        <controls:LanguageSwitch x:Name="LangSwitch" HorizontalAlignment="Right" />
-                    </Grid>
-
-                    <Grid Margin="0,0,0,6">
-                        <TextBlock x:Name="AccentLabel" Style="{StaticResource AppRowTitle}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                            <TextBox x:Name="AccentBox" Style="{StaticResource AppSmallTextBox}"
-                                     Width="110" TextAlignment="Left" TextChanged="OnAccentChanged" />
-                            <Button x:Name="AccentSwatch" Style="{StaticResource AppColorSwatchButton}"
-                                    Click="OnPickAccent">
-                                <Border x:Name="AccentSwatchFill" Width="22" Height="22" CornerRadius="5"
-                                        BorderBrush="#55FFFFFF" BorderThickness="1" />
-                                <Button.Flyout>
-                                    <Flyout Placement="Top" Opened="OnAccentFlyoutOpened">
-                                        <ColorPicker x:Name="AccentPicker" RequestedTheme="Dark" IsAlphaEnabled="False"
-                                                     IsAlphaSliderVisible="False" IsAlphaTextInputVisible="False"
-                                                     IsColorChannelTextInputVisible="True" IsHexInputVisible="True"
-                                                     MinWidth="300" ColorChanged="OnAccentPickerChanged" />
-                                    </Flyout>
-                                </Button.Flyout>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="AccentHint" Style="{StaticResource AppRowHint}" Margin="0,0,0,14" />
-
-                    <TextBlock x:Name="ColumnsTitle" Style="{StaticResource AppSectionTitle}" Margin="0,8,0,10" />
-                    <StackPanel Spacing="4">
-                        <CheckBox x:Name="ShowStatusColumnCheck" Style="{StaticResource AppCheckBox}"
-                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
-                        <CheckBox x:Name="ShowLastColumnCheck" Style="{StaticResource AppCheckBox}"
-                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
-                        <CheckBox x:Name="ShowDataColumnCheck" Style="{StaticResource AppCheckBox}"
-                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
-                    </StackPanel>
-                    <TextBlock x:Name="ColumnsHint" Style="{StaticResource AppRowHint}"
-                               TextWrapping="Wrap" Margin="0,6,0,14" />
-
                     <Border x:Name="LockBanner" Background="#FF1A1A10" BorderBrush="#FF3A3418"
-                            BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,4,0,4"
+                            BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8"
                             Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <FontIcon Glyph="&#xE72E;" FontSize="14" Foreground="{StaticResource AppWarning}" />
@@ -82,7 +40,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock x:Name="ManagerSessionTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
+                    <TextBlock x:Name="ManagerSessionTitle" Style="{StaticResource AppSectionTitle}" Margin="0,4,0,12" />
                     <StackPanel Spacing="10">
                         <CheckBox x:Name="SaveSessionCheck" Style="{StaticResource AppCheckBox}"
                                   Checked="OnSaveSessionToggled" Unchecked="OnSaveSessionToggled" />
@@ -119,23 +77,115 @@
                         </StackPanel>
                     </ContentControl>
 
-                    <TextBlock x:Name="AppliedHint" Style="{StaticResource AppRowHint}" Margin="0,20,0,0" />
-                </StackPanel>
-
-                <!-- Developer -->
-                <StackPanel x:Name="DeveloperPane" MaxWidth="620" HorizontalAlignment="Left" Visibility="Collapsed">
-                    <TextBlock x:Name="DebugTitle" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="DebugTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
                     <ContentControl x:Name="DebugSection" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="8">
                             <CheckBox x:Name="DevLogCheck" Style="{StaticResource AppCheckBox}" />
                             <TextBlock x:Name="DevLogHint" Style="{StaticResource AppRowHint}" />
                         </StackPanel>
                     </ContentControl>
+
+                    <TextBlock x:Name="AppliedHint" Style="{StaticResource AppRowHint}" Margin="0,20,0,0" />
+
+                    <TextBlock x:Name="AboutTitle" Style="{StaticResource AppSectionTitle}" Margin="0,24,0,12" />
+                    <TextBlock x:Name="AboutDescription" Style="{StaticResource AppRowHint}"
+                               TextWrapping="Wrap" Margin="0,0,0,14" />
+                    <Grid Margin="0,0,0,14">
+                        <TextBlock x:Name="VersionLabel" Style="{StaticResource AppMutedText}" />
+                        <TextBlock x:Name="VersionValue" Style="{StaticResource AppBody}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Grid Margin="0,0,0,14">
+                        <TextBlock x:Name="LicenseLabel" Style="{StaticResource AppMutedText}" />
+                        <TextBlock x:Name="LicenseValue" Style="{StaticResource AppBody}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <StackPanel Spacing="4" Margin="0,0,0,16">
+                        <TextBlock x:Name="DataFolderLabel" Style="{StaticResource AppMutedText}" />
+                        <TextBlock x:Name="DataFolderValue" Style="{StaticResource AppRowHint}"
+                                   IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="GitHubButton" Style="{StaticResource AppSecondaryButton}"
+                                Padding="14,8" Click="OnOpenGitHub">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8A5;" FontSize="16" />
+                                <TextBlock x:Name="GitHubButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="CheckUpdatesButton" Style="{StaticResource AppSecondaryButton}"
+                                Padding="14,8" Click="OnCheckUpdates">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE895;" FontSize="16" />
+                                <TextBlock x:Name="CheckUpdatesText" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="UpdateNowButton" Style="{StaticResource AppPrimaryButton}"
+                                Padding="14,8" Click="OnInstallUpdate" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE896;" FontSize="16" />
+                                <TextBlock x:Name="UpdateNowText" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource AppRowHint}"
+                               TextWrapping="Wrap" Margin="0,10,0,0" />
                 </StackPanel>
 
-                <!-- Misc -->
+                <!-- Misc: interface and program customisation -->
                 <StackPanel x:Name="MiscPane" MaxWidth="620" HorizontalAlignment="Left" Visibility="Collapsed">
-                    <TextBlock x:Name="PresenceTitle" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="InterfaceTitle" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,14">
+                        <TextBlock x:Name="LanguageLabel" Style="{StaticResource AppRowTitle}" />
+                        <controls:LanguageSwitch x:Name="LangSwitch" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock x:Name="AccentLabel" Style="{StaticResource AppRowTitle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <TextBox x:Name="AccentBox" Style="{StaticResource AppSmallTextBox}"
+                                     Width="110" TextAlignment="Left" TextChanged="OnAccentChanged" />
+                            <Button x:Name="AccentSwatch" Style="{StaticResource AppColorSwatchButton}"
+                                    Click="OnPickAccent">
+                                <Border x:Name="AccentSwatchFill" Width="22" Height="22" CornerRadius="5"
+                                        BorderBrush="#55FFFFFF" BorderThickness="1" />
+                                <Button.Flyout>
+                                    <Flyout Placement="Top" Opened="OnAccentFlyoutOpened">
+                                        <ColorPicker x:Name="AccentPicker" RequestedTheme="Dark" IsAlphaEnabled="False"
+                                                     IsAlphaSliderVisible="False" IsAlphaTextInputVisible="False"
+                                                     IsColorChannelTextInputVisible="True" IsHexInputVisible="True"
+                                                     MinWidth="300" ColorChanged="OnAccentPickerChanged" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="AccentHint" Style="{StaticResource AppRowHint}" Margin="0,0,0,14" />
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock x:Name="FontScaleLabel" Style="{StaticResource AppRowTitle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                            <Slider x:Name="FontScaleSlider" Width="170" Minimum="0.8" Maximum="1.4"
+                                    StepFrequency="0.05" ValueChanged="OnFontScaleChanged" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FontScaleValue" Style="{StaticResource AppBody}" Width="46"
+                                       TextAlignment="Right" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="FontScaleHint" Style="{StaticResource AppRowHint}"
+                               TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                    <TextBlock x:Name="ColumnsTitle" Style="{StaticResource AppSectionTitle}" Margin="0,8,0,10" />
+                    <StackPanel Spacing="4">
+                        <CheckBox x:Name="ShowStatusColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                        <CheckBox x:Name="ShowLastColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                        <CheckBox x:Name="ShowDataColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                    </StackPanel>
+                    <TextBlock x:Name="ColumnsHint" Style="{StaticResource AppRowHint}"
+                               TextWrapping="Wrap" Margin="0,6,0,14" />
+
+                    <TextBlock x:Name="PresenceTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
                     <ContentControl x:Name="PresenceSection" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="12">
                             <CheckBox x:Name="PresenceCheck" Style="{StaticResource AppCheckBox}" />
@@ -264,48 +314,6 @@
                         </StackPanel>
                     </Grid>
                     <TextBlock x:Name="BlurHint" Style="{StaticResource AppRowHint}" Margin="0,0,0,4" />
-
-                    <TextBlock x:Name="AboutTitle" Style="{StaticResource AppSectionTitle}" Margin="0,24,0,12" />
-                    <TextBlock x:Name="AboutDescription" Style="{StaticResource AppRowHint}"
-                               TextWrapping="Wrap" Margin="0,0,0,14" />
-                    <Grid Margin="0,0,0,14">
-                        <TextBlock x:Name="VersionLabel" Style="{StaticResource AppMutedText}" />
-                        <TextBlock x:Name="VersionValue" Style="{StaticResource AppBody}" HorizontalAlignment="Right" />
-                    </Grid>
-                    <Grid Margin="0,0,0,14">
-                        <TextBlock x:Name="LicenseLabel" Style="{StaticResource AppMutedText}" />
-                        <TextBlock x:Name="LicenseValue" Style="{StaticResource AppBody}" HorizontalAlignment="Right" />
-                    </Grid>
-                    <StackPanel Spacing="4" Margin="0,0,0,16">
-                        <TextBlock x:Name="DataFolderLabel" Style="{StaticResource AppMutedText}" />
-                        <TextBlock x:Name="DataFolderValue" Style="{StaticResource AppRowHint}"
-                                   IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="GitHubButton" Style="{StaticResource AppSecondaryButton}"
-                                Padding="14,8" Click="OnOpenGitHub">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE8A5;" FontSize="16" />
-                                <TextBlock x:Name="GitHubButtonText" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="CheckUpdatesButton" Style="{StaticResource AppSecondaryButton}"
-                                Padding="14,8" Click="OnCheckUpdates">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE895;" FontSize="16" />
-                                <TextBlock x:Name="CheckUpdatesText" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="UpdateNowButton" Style="{StaticResource AppPrimaryButton}"
-                                Padding="14,8" Click="OnInstallUpdate" Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE896;" FontSize="16" />
-                                <TextBlock x:Name="UpdateNowText" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource AppRowHint}"
-                               TextWrapping="Wrap" Margin="0,10,0,0" />
                 </StackPanel>
             </Grid>
             </ScrollViewer>

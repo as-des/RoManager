@@ -73,6 +73,7 @@ public sealed partial class MainWindow : Window
             e.WindowActivationState != WindowActivationState.Deactivated);
 
         UiEvents.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLanguage);
+        UiEvents.AppearanceChanged += () => DispatcherQueue.TryEnqueue(() => FontScale.Apply(Content));
         CoreHost.Status = (text, kind) => DispatcherQueue.TryEnqueue(() => SetStatus(text, kind));
         CoreHost.AccountsChanged = () => DispatcherQueue.TryEnqueue(() => _dashboard?.Reload());
 
@@ -175,6 +176,7 @@ public sealed partial class MainWindow : Window
         _landing.StartRequested += OnStartRequested;
         _landing.ApplyLanguage();
         ContentHost.Content = _landing;
+        FontScale.Apply(_landing);
         AuthTopBar.Visibility = Visibility.Visible;
         StatusBar.Visibility = Visibility.Collapsed;
     }
@@ -188,6 +190,7 @@ public sealed partial class MainWindow : Window
         _wizard.CancelRequested += ShowLanding;
         _wizard.Restart(haveAccess);
         ContentHost.Content = _wizard;
+        FontScale.Apply(_wizard);
         AuthTopBar.Visibility = Visibility.Collapsed;
         StatusBar.Visibility = Visibility.Collapsed;
     }
@@ -202,6 +205,7 @@ public sealed partial class MainWindow : Window
         _dashboard.ApplyLanguage();
         _dashboard.Reload();
         ContentHost.Content = _dashboard;
+        FontScale.Apply(_dashboard);
         AuthTopBar.Visibility = Visibility.Collapsed;
         StatusBar.Visibility = Visibility.Visible;
         SetStatus(Strings.I["dash.ready"], "idle");

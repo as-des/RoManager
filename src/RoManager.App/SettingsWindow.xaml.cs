@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -15,10 +16,10 @@ using Windows.UI;
 namespace RoManager.App;
 
 /**
- * Full Settings window: three tabs as in 2.1.0 but using the app styles
- * (custom checkboxes, fields, tabs and buttons instead of stock WinUI controls).
- * Interface and background are available before sign-in; Roblox sections are
- * visible but disabled with an "Available after sign-in" hint.
+ * Full Settings window: two tabs (General and Miscellaneous) using the app
+ * styles (custom checkboxes, fields, tabs and buttons instead of stock WinUI
+ * controls). Interface and background are available before sign-in; Roblox
+ * sections are visible but disabled with an "Available after sign-in" hint.
  */
 public sealed partial class SettingsWindow : Window
 {
@@ -36,9 +37,9 @@ public sealed partial class SettingsWindow : Window
         Title = Strings.I["settings.title"];
         if (AppWindow is { } appWindow)
         {
-            appWindow.Resize(new SizeInt32(536, 679));
             appWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         }
+        FitToFontScale();
         WindowChrome.ApplyDark(this);
         // Owned by the main window, so Settings closes with it.
         WindowChrome.SetOwner(this, App.Window);
@@ -50,10 +51,19 @@ public sealed partial class SettingsWindow : Window
         RefreshLockState();
         SetTab("general");
 
+#if DEBUG
+        // Test hook for UI screenshots: ROM_TEST_SETTINGS_TAB=general|misc.
+        var testTab = Environment.GetEnvironmentVariable("ROM_TEST_SETTINGS_TAB");
+        if (!string.IsNullOrEmpty(testTab)) SetTab(testTab);
+#endif
+
         // The language switch inside Settings must refresh immediately,
         // not only after reopening the window.
         UiEvents.LanguageChanged += OnLanguageChanged;
         Closed += (_, _) => UiEvents.LanguageChanged -= OnLanguageChanged;
+
+        // The window is created after the current multiplier is known.
+        FontScale.Apply(Content as DependencyObject);
     }
 
     void OnLanguageChanged() => DispatcherQueue.TryEnqueue(ApplyLanguage);
@@ -61,17 +71,14 @@ public sealed partial class SettingsWindow : Window
     /* ---------- tabs ---------- */
 
     void OnTabGeneral(object sender, RoutedEventArgs e) => SetTab("general");
-    void OnTabDeveloper(object sender, RoutedEventArgs e) => SetTab("developer");
     void OnTabMisc(object sender, RoutedEventArgs e) => SetTab("misc");
 
     void SetTab(string tab)
     {
         GeneralPane.Visibility = tab == "general" ? Visibility.Visible : Visibility.Collapsed;
-        DeveloperPane.Visibility = tab == "developer" ? Visibility.Visible : Visibility.Collapsed;
         MiscPane.Visibility = tab == "misc" ? Visibility.Visible : Visibility.Collapsed;
 
         StyleTab(GeneralTab, tab == "general");
-        StyleTab(DeveloperTab, tab == "developer");
         StyleTab(MiscTab, tab == "misc");
     }
 
@@ -79,6 +86,31 @@ public sealed partial class SettingsWindow : Window
     {
         button.Background = active ? TabActiveBg : null;
         button.Foreground = active ? TabActiveFg : TabIdleFg;
+    }
+
+    /**
+     * Keeps the fixed-width layout usable at every font scale: the window grows
+     * with the multiplier instead of clipping the right column and the tabs.
+     */
+    void FitToFontScale()
+    {
+        if (AppWindow is not { } appWindow) return;
+
+        double scale = AppearanceConfig.Current.FontScale;
+        if (!double.IsFinite(scale) || scale <= 0) scale = 1.0;
+
+        int width = (int)Math.Round(536 * scale);
+        int height = (int)Math.Round(679 * Math.Min(scale, 1.2));
+
+        try
+        {
+            var area = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            width = Math.Min(width, Math.Max(400, area.Width - 80));
+            height = Math.Min(height, Math.Max(420, area.Height - 80));
+        }
+        catch { }
+
+        appWindow.Resize(new SizeInt32(width, height));
     }
 
     /* ---------- language ---------- */
@@ -89,13 +121,14 @@ public sealed partial class SettingsWindow : Window
         Title = s["settings.title"];
 
         GeneralTab.Content = s["settings.tabs.general"];
-        DeveloperTab.Content = s["settings.tabs.developer"];
         MiscTab.Content = s["settings.tabs.misc"];
 
         InterfaceTitle.Text = s["settings.interface"].ToUpperInvariant();
         LanguageLabel.Text = s["settings.language"];
         AccentLabel.Text = s["settings.accent"];
         AccentHint.Text = s["settings.accentHint"];
+        FontScaleLabel.Text = s["settings.fontScale"];
+        FontScaleHint.Text = s["settings.fontScaleHint"];
 
         ColumnsTitle.Text = s["settings.columns"].ToUpperInvariant();
         ShowStatusColumnCheck.Content = s["settings.colStatus"];
@@ -146,7 +179,7 @@ public sealed partial class SettingsWindow : Window
         BundledHint.Text = s["settings.bundledHint"];
         AppliedHint.Text = s["settings.appliedHint"];
 
-        DebugTitle.Text = s["settings.debug"].ToUpperInvariant();
+        DebugTitle.Text = s["settings.devTools"].ToUpperInvariant();
         DevLogCheck.Content = s["settings.devLog"];
         DevLogHint.Text = s["settings.devLogHint"];
 
@@ -167,8 +200,7 @@ public sealed partial class SettingsWindow : Window
         SaveStatus.Text = "";
 
         LangSwitch.ApplyLanguage();
-        SetTab(GeneralPane.Visibility == Visibility.Visible ? "general" :
-               DeveloperPane.Visibility == Visibility.Visible ? "developer" : "misc");
+        SetTab(GeneralPane.Visibility == Visibility.Visible ? "general" : "misc");
     }
 
     /* ---------- About ---------- */
@@ -288,6 +320,8 @@ public sealed partial class SettingsWindow : Window
         AccentBox.Text = ap.Accent;
         BlurSlider.Value = ap.Blur;
         BlurValue.Text = ((int)Math.Round(ap.Blur)).ToString();
+        FontScaleSlider.Value = ap.FontScale;
+        FontScaleValue.Text = Percent(ap.FontScale);
         UpdateSwatches();
     }
 
@@ -364,6 +398,14 @@ public sealed partial class SettingsWindow : Window
         if (BlurValue == null) return;
         BlurValue.Text = ((int)Math.Round(BlurSlider.Value)).ToString();
     }
+
+    void OnFontScaleChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (FontScaleValue == null) return;
+        FontScaleValue.Text = Percent(FontScaleSlider.Value);
+    }
+
+    static string Percent(double scale) => ((int)Math.Round(scale * 100)) + "%";
 
     /* ---------- values ---------- */
 
@@ -506,8 +548,11 @@ public sealed partial class SettingsWindow : Window
             {
                 Accent = AccentBox.Text,
                 Blur = BlurSlider.Value,
+                FontScale = FontScaleSlider.Value,
             });
             UiEvents.RaiseAppearanceChanged();
+            FontScale.Apply(Content as DependencyObject);
+            FitToFontScale();
 
             SaveStatus.Text = Strings.I["status.settingsSaved"];
             CoreHost.PushStatus(Strings.I["status.settingsSaved"], "success");

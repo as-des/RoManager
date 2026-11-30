@@ -15,6 +15,23 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
+        new("0.05", "30 ноября 2026", "November 30, 2026",
+            new[]
+            {
+                "Появился общий множитель размера шрифта: от 80% до 140% в настройках, раздел «Разное».",
+                "Настройки перегруппированы: «Разное» отвечает за кастомизацию интерфейса — язык, акцент, размер шрифта, столбцы таблицы и фон.",
+                "«Общие» теперь содержит сессию, настройки аккаунтов, Multi Roblox, Dev-tools и раздел «О приложении» с версией, лицензией и обновлениями.",
+                "Вкладка «Разработчик» убрана: подробное логирование переехало в «Общие» → Dev-tools.",
+                "Версия обновлена до 0.05.",
+            },
+            new[]
+            {
+                "Added a global font-size multiplier from 80% to 140% in Settings → Miscellaneous.",
+                "Settings are regrouped: Miscellaneous now holds interface customisation — language, accent, font size, table columns and background.",
+                "General now contains the session, account settings, Multi Roblox, Dev-tools and the About section with the version, licence and updates.",
+                "The Developer tab is gone; detailed logging moved to General → Dev-tools.",
+                "Version bumped to 0.05.",
+            }),
         new("0.04", "29 ноября 2026", "November 29, 2026",
             new[]
             {
