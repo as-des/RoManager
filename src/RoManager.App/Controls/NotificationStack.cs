@@ -30,7 +30,7 @@ public sealed class NotificationStack : Grid
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Top;
-        Margin = new Thickness(10, 8, 10, 0);
+        Margin = new Thickness(28, 18, 28, 0);
         IsHitTestVisible = true;
         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
     }
@@ -95,7 +95,10 @@ public sealed class NotificationStack : Grid
     {
         var accent = new SolidColorBrush(Accent(kind));
 
-        var grid = new Grid { Padding = new Thickness(14, 10, 12, 10) };
+        var grid = new Grid
+        {
+            Padding = new Thickness(14, 0, 12, 0),
+        };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -130,6 +133,8 @@ public sealed class NotificationStack : Grid
             Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xD0, 0xD5, 0xDE)),
             FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         });
         Grid.SetColumn(copy, 1);
         grid.Children.Add(copy);
@@ -174,6 +179,7 @@ public sealed class NotificationStack : Grid
 
         var card = new GlassSurface
         {
+            Height = 36,
             Style = (Style)Application.Current.Resources["AppGlassNotice"],
             Content = grid,
         };

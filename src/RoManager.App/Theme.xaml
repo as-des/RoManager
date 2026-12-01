@@ -207,6 +207,31 @@
         <Setter Property="Padding" Value="0" />
     </Style>
 
+    <!-- Tooltip card with a tail, used by the tag grid under the "show" badge -->
+    <Style x:Key="AppTagToolTip" TargetType="ToolTip">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Background="#FF1E222D" BorderBrush="#24FFFFFF"
+                                BorderThickness="1" CornerRadius="10" Padding="8">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Border>
+                        <Path Grid.Row="1" Data="M 0,0 L 7,7 L 14,0 Z"
+                              Fill="#FF1E222D" Stroke="#24FFFFFF" StrokeThickness="1"
+                              HorizontalAlignment="Center" VerticalAlignment="Top"
+                              Margin="0,-1,0,0" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ========== Buttons ========== -->
     <Style x:Key="AppPrimaryButton" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource AppPrimary}" />

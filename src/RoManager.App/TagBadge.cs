@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using RoManager.Core;
 using Windows.UI;
@@ -82,7 +83,13 @@ static class TagBadge
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        ToolTipService.SetToolTip(badge, BuildTagGrid(games));
+        var tip = new ToolTip
+        {
+            Content = BuildTagGrid(games),
+            Placement = PlacementMode.Top,
+            Style = (Style)Application.Current.Resources["AppTagToolTip"],
+        };
+        ToolTipService.SetToolTip(badge, tip);
         return badge;
     }
 

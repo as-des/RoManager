@@ -197,17 +197,20 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        double right = 10;
+        double right = 28;
+        double top = 18;
         if (anchor != null && anchor.ActualWidth > 0 && Root.ActualWidth > 0)
         {
             try
             {
                 var origin = anchor.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0));
-                right = Math.Max(10, Root.ActualWidth - origin.X + 10);
+                right = Math.Max(12, Root.ActualWidth - origin.X + 12);
+                // Centre the 36 px notice card on the header buttons.
+                top = Math.Max(8, origin.Y + (anchor.ActualHeight - 36) / 2);
             }
             catch { }
         }
-        Notices.Margin = new Thickness(10, 8, right, 0);
+        Notices.Margin = new Thickness(28, top, right, 0);
     }
 
     void OnNoticeAnchorSizeChanged(object sender, SizeChangedEventArgs e) => UpdateNoticeInset();
