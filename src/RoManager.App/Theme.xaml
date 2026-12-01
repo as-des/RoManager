@@ -232,6 +232,17 @@
         </Setter>
     </Style>
 
+    <!-- Multi-select tag filter flyout: same dark glass card as the rest of the app -->
+    <Style x:Key="AppFilterFlyout" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="#F21A1D26" />
+        <Setter Property="BorderBrush" Value="#26FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MaxWidth" Value="340" />
+    </Style>
+
     <!-- ========== Buttons ========== -->
     <Style x:Key="AppPrimaryButton" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource AppPrimary}" />

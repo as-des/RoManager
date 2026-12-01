@@ -333,17 +333,17 @@ public sealed partial class DashboardView : UserControl
             .OrderBy(g => g.Name ?? "", StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        var panel = new StackPanel { Width = 250, Spacing = 2 };
-        panel.Children.Add(new TextBlock
+        var root = new StackPanel { Width = 250 };
+        root.Children.Add(new TextBlock
         {
             Text = Strings.I["dash.tagFilter"],
             Style = (Style)Application.Current.Resources["AppCaption"],
-            Margin = new Thickness(2, 0, 0, 6),
+            Margin = new Thickness(2, 0, 0, 8),
         });
 
         if (games.Count == 0)
         {
-            panel.Children.Add(new TextBlock
+            root.Children.Add(new TextBlock
             {
                 Text = Strings.I["dash.tagFilterEmpty"],
                 Foreground = MutedBrush,
@@ -351,53 +351,62 @@ public sealed partial class DashboardView : UserControl
                 Margin = new Thickness(2, 4, 0, 4),
             });
         }
-
-        foreach (var game in games)
+        else
         {
-            var row = new StackPanel
+            var list = new StackPanel { Spacing = 1 };
+            foreach (var game in games)
             {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            row.Children.Add(new Border
-            {
-                Width = 10,
-                Height = 10,
-                CornerRadius = new CornerRadius(3),
-                Background = new SolidColorBrush(TagBadge.ParseColor(game.DisplayColor)),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = game.DisplayTag,
-                FontSize = 12,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = game.Name,
-                FontSize = 12,
-                Foreground = MutedBrush,
-                MaxWidth = 130,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
+                var row = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                row.Children.Add(TagBadge.Create(game, withTooltip: false));
+                row.Children.Add(new TextBlock
+                {
+                    Text = game.Name,
+                    FontSize = 11.5,
+                    Foreground = MutedBrush,
+                    MaxWidth = 140,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
 
-            var check = new CheckBox
+                var check = new CheckBox
+                {
+                    Content = row,
+                    MinWidth = 0,
+                    MinHeight = 0,
+                    Height = 27,
+                    Padding = new Thickness(0, 0, 4, 0),
+                    IsChecked = _tagFilter.Contains(game.PlaceId),
+                };
+                string placeId = game.PlaceId;
+                check.Checked += (_, _) => SetTagFilter(placeId, true);
+                check.Unchecked += (_, _) => SetTagFilter(placeId, false);
+                list.Children.Add(check);
+            }
+
+            var scroll = new ScrollViewer
             {
-                Content = row,
-                MinWidth = 0,
-                IsChecked = _tagFilter.Contains(game.PlaceId),
+                Content = list,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(0, 0, 8, 0),
             };
-            string placeId = game.PlaceId;
-            check.Checked += (_, _) => SetTagFilter(placeId, true);
-            check.Unchecked += (_, _) => SetTagFilter(placeId, false);
-            panel.Children.Add(check);
+            var bar = new ThinScrollBar();
+            var host = new Grid { MaxHeight = 220, Margin = new Thickness(0, 0, 0, 8) };
+            host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            Grid.SetColumn(scroll, 0);
+            Grid.SetColumn(bar, 1);
+            host.Children.Add(scroll);
+            host.Children.Add(bar);
+            host.Loaded += (_, _) => bar.Attach(scroll);
+            root.Children.Add(host);
         }
 
-        panel.Children.Add(new Border { Height = 6 });
         var clear = new Button
         {
             Content = Strings.I["dash.tagFilterClear"],
@@ -406,12 +415,13 @@ public sealed partial class DashboardView : UserControl
             IsEnabled = _tagFilter.Count > 0,
         };
         _tagFilterClearButton = clear;
-        panel.Children.Add(clear);
+        root.Children.Add(clear);
 
         var flyout = new Flyout
         {
-            Content = panel,
+            Content = root,
             Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            FlyoutPresenterStyle = (Style)Application.Current.Resources["AppFilterFlyout"],
         };
         clear.Click += (_, _) =>
         {
@@ -420,6 +430,34 @@ public sealed partial class DashboardView : UserControl
             Reload();
             flyout.Hide();
         };
+
+        // Scale-up entrance to match the app's animated feel.
+        var scale = new ScaleTransform { ScaleX = 0.94, ScaleY = 0.94 };
+        root.RenderTransformOrigin = new Point(0.5, 0);
+        root.RenderTransform = scale;
+        root.Opacity = 0;
+        flyout.Opened += (_, _) =>
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var story = new Storyboard();
+            void Animate(DependencyObject target, string property)
+            {
+                var animation = new DoubleAnimation
+                {
+                    To = 1,
+                    Duration = TimeSpan.FromMilliseconds(170),
+                    EasingFunction = ease,
+                };
+                Storyboard.SetTarget(animation, target);
+                Storyboard.SetTargetProperty(animation, property);
+                story.Children.Add(animation);
+            }
+            Animate(scale, "ScaleX");
+            Animate(scale, "ScaleY");
+            Animate(root, "Opacity");
+            story.Begin();
+        };
+
         flyout.ShowAt(TagFilterButton);
     }
 

@@ -323,7 +323,8 @@
                     <ColumnDefinition Width="8" />
                 </Grid.ColumnDefinitions>
                 <ScrollViewer x:Name="GamesScroll" Grid.Column="0" VerticalScrollBarVisibility="Hidden"
-                              HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                              HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
+                              Padding="0,0,8,0">
                     <Grid x:Name="GamesGrid" ColumnSpacing="16" RowSpacing="16" VerticalAlignment="Top">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
