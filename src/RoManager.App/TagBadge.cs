@@ -61,28 +61,55 @@ static class TagBadge
         return badge;
     }
 
-    /** Neutral badge used for the "more tags" ellipsis. */
-    public static Border More(int hiddenCount)
+    /** Neutral "show" badge: hovering it opens a grid with every bound game. */
+    public static Border Show(IReadOnlyList<GameEntry> games)
     {
         var badge = new Border
         {
             Height = 19,
-            MinWidth = 18,
-            Padding = new Thickness(2, 0, 2, 0),
+            Padding = new Thickness(5, 0, 5, 0),
             CornerRadius = new CornerRadius(5),
             Background = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = "...",
+                Text = Strings.I["dash.tagsShow"],
                 FontSize = 9,
                 FontWeight = FontWeights.SemiBold,
+                CharacterSpacing = 20,
                 Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xC8, 0xC8, 0xC8)),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        ToolTipService.SetToolTip(badge, Strings.I.F("dash.tagsMore", hiddenCount));
+        ToolTipService.SetToolTip(badge, BuildTagGrid(games));
         return badge;
+    }
+
+    /** Tag grid for the tooltip: up to three badges per row, as many rows as needed. */
+    static FrameworkElement BuildTagGrid(IReadOnlyList<GameEntry> games)
+    {
+        var grid = new Grid
+        {
+            Padding = new Thickness(2),
+            RowSpacing = 5,
+            ColumnSpacing = 5,
+            MaxWidth = 300,
+        };
+        for (int c = 0; c < 3; c++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        int rows = (games.Count + 2) / 3;
+        for (int r = 0; r < rows; r++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (int i = 0; i < games.Count; i++)
+        {
+            var badge = Create(games[i]);
+            badge.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Grid.SetRow(badge, i / 3);
+            Grid.SetColumn(badge, i % 3);
+            grid.Children.Add(badge);
+        }
+        return grid;
     }
 }

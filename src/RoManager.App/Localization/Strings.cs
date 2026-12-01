@@ -263,7 +263,7 @@ public sealed class Strings
         ["dash.gameTaggedMany"] = ("Привязано аккаунтов: {0}", "Accounts bound: {0}"),
         ["dash.gameTagColumn"] = ("Игра", "Game"),
         ["dash.tagsColumn"] = ("Теги", "Tags"),
-        ["dash.tagsMore"] = ("Ещё тегов: {0}", "More tags: {0}"),
+        ["dash.tagsShow"] = ("show", "show"),
         ["dash.gameAccountsSearch"] = ("Поиск по аккаунтам", "Search accounts"),
         ["dash.gameConnectTitle"] = ("Подключение", "Connection"),
         ["dash.gameConnectChoose"] = ("Выберите один аккаунт в таблице, чтобы подключиться.",

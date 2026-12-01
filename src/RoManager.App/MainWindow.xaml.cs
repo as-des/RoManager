@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     WizardView _wizard;
     DashboardView _dashboard;
     SettingsWindow _settings;
+    FrameworkElement _noticeAnchor;
 
     public static IntPtr Handle { get; private set; }
 
@@ -58,6 +59,8 @@ public sealed partial class MainWindow : Window
         };
 
         ChangelogBar.Attach(ChangelogScroll);
+        Root.SizeChanged += (_, _) => UpdateNoticeInset();
+        UpdateNoticeInset();
 
         // Animated background: GPU (HLSL) with a fallback to the CPU port of the 2.1.0 GLSL.
         Backdrop.Loaded += (_, _) =>
@@ -168,6 +171,49 @@ public sealed partial class MainWindow : Window
 
     /* ---------- navigation ---------- */
 
+    /**
+     * Notifications must not cover the top-right settings/sign-out buttons.
+     * Their right margin is measured up to the left edge of the settings
+     * button of the current view.
+     */
+    void UpdateNoticeInset()
+    {
+        FrameworkElement anchor = ReferenceEquals(ContentHost.Content, _dashboard) && _dashboard != null
+            ? _dashboard.SettingsAnchor
+            : AuthTopBar.Visibility == Visibility.Visible ? HeaderSettings : null;
+
+        if (!ReferenceEquals(anchor, _noticeAnchor))
+        {
+            if (_noticeAnchor != null)
+            {
+                _noticeAnchor.SizeChanged -= OnNoticeAnchorSizeChanged;
+                _noticeAnchor.Loaded -= OnNoticeAnchorLoaded;
+            }
+            _noticeAnchor = anchor;
+            if (_noticeAnchor != null)
+            {
+                _noticeAnchor.SizeChanged += OnNoticeAnchorSizeChanged;
+                _noticeAnchor.Loaded += OnNoticeAnchorLoaded;
+            }
+        }
+
+        double right = 10;
+        if (anchor != null && anchor.ActualWidth > 0 && Root.ActualWidth > 0)
+        {
+            try
+            {
+                var origin = anchor.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0));
+                right = Math.Max(10, Root.ActualWidth - origin.X + 10);
+            }
+            catch { }
+        }
+        Notices.Margin = new Thickness(10, 8, right, 0);
+    }
+
+    void OnNoticeAnchorSizeChanged(object sender, SizeChangedEventArgs e) => UpdateNoticeInset();
+
+    void OnNoticeAnchorLoaded(object sender, RoutedEventArgs e) => UpdateNoticeInset();
+
     public void ShowLanding()
     {
         _landing ??= new LandingView();
@@ -177,6 +223,7 @@ public sealed partial class MainWindow : Window
         ContentHost.Content = _landing;
         AuthTopBar.Visibility = Visibility.Visible;
         StatusBar.Visibility = Visibility.Collapsed;
+        UpdateNoticeInset();
     }
 
     void OnStartRequested(bool haveAccess)
@@ -190,6 +237,7 @@ public sealed partial class MainWindow : Window
         ContentHost.Content = _wizard;
         AuthTopBar.Visibility = Visibility.Collapsed;
         StatusBar.Visibility = Visibility.Collapsed;
+        UpdateNoticeInset();
     }
 
     void OnSignedIn()
@@ -206,6 +254,7 @@ public sealed partial class MainWindow : Window
         StatusBar.Visibility = Visibility.Visible;
         SetStatus(Strings.I["dash.ready"], "idle");
         _settings?.RefreshSession();
+        UpdateNoticeInset();
     }
 
     void OnLogout()

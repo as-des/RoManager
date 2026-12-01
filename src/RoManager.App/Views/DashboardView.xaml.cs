@@ -23,6 +23,9 @@ namespace RoManager.App.Views;
  */
 public sealed partial class DashboardView : UserControl
 {
+    /** Header anchor used by the main window to keep notifications clear of the settings button. */
+    public FrameworkElement SettingsAnchor => DashboardSettingsButton;
+
     readonly HashSet<long> _selected = new();
     int _lastIndex = -1;
     string _manageMode; // game | player
@@ -352,9 +355,9 @@ public sealed partial class DashboardView : UserControl
     static FrameworkElement BuildSpacer() => new Border { Height = 8 };
 
     /**
-     * Tag column of the main accounts table. Only shown in games mode; at
-     * most three badges fit, the rest collapse into an ellipsis badge whose
-     * tooltip lists every bound game.
+     * Tag column of the main accounts table. Only shown in games mode. Up to
+     * three badges fit; beyond that the first two stay visible and the rest
+     * collapse into a hoverable "show" badge with a tag grid tooltip.
      */
     FrameworkElement BuildAccountTags(AccountInfo account)
     {
@@ -386,16 +389,15 @@ public sealed partial class DashboardView : UserControl
             return panel;
         }
 
-        int shown = Math.Min(3, games.Count);
-        for (int i = 0; i < shown; i++)
-            panel.Children.Add(TagBadge.Create(games[i]));
-
-        if (games.Count > shown)
+        if (games.Count <= 3)
         {
-            var more = TagBadge.More(games.Count - shown);
-            ToolTipService.SetToolTip(more, string.Join("\n",
-                games.Select(g => g.DisplayTag + " — " + g.Name)));
-            panel.Children.Add(more);
+            foreach (var game in games) panel.Children.Add(TagBadge.Create(game));
+        }
+        else
+        {
+            panel.Children.Add(TagBadge.Create(games[0]));
+            panel.Children.Add(TagBadge.Create(games[1]));
+            panel.Children.Add(TagBadge.Show(games));
         }
 
         return panel;
@@ -422,7 +424,7 @@ public sealed partial class DashboardView : UserControl
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.GameMode ? new GridLength(20, GridUnitType.Star) : new GridLength(0),
+            Width = DashboardPrefs.GameMode ? new GridLength(30, GridUnitType.Star) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
 
