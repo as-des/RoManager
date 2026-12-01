@@ -5,13 +5,21 @@
     Title="Add game">
 
     <Grid Background="{StaticResource AppBg}" Padding="22,20,22,18">
-        <StackPanel VerticalAlignment="Center" Spacing="10">
+        <StackPanel Spacing="10">
             <TextBlock x:Name="IdLabel" Style="{StaticResource AppRowTitle}" />
             <TextBox x:Name="IdBox" Style="{StaticResource AppTextBox}" Height="42"
                      TextChanged="OnIdChanged" />
             <TextBlock x:Name="HintText" Style="{StaticResource AppRowHint}" TextWrapping="Wrap" />
 
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+            <TextBlock x:Name="TagLabel" Style="{StaticResource AppRowTitle}" Margin="0,6,0,0" />
+            <TextBox x:Name="TagBox" Style="{StaticResource AppTextBox}" Height="42"
+                     MaxLength="4" CharacterCasing="Upper" TextChanged="OnTagChanged" />
+            <TextBlock x:Name="TagHint" Style="{StaticResource AppRowHint}" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="ColorLabel" Style="{StaticResource AppRowTitle}" Margin="0,6,0,0" />
+            <StackPanel x:Name="ColorSwatches" Orientation="Horizontal" Spacing="8" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
                 <Button x:Name="AddButton" Style="{StaticResource AppPrimaryButton}"
                         Height="42" Padding="18,0" Click="OnAdd">
                     <StackPanel Orientation="Horizontal" Spacing="8">

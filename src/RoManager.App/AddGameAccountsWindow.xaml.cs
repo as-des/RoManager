@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -49,7 +49,6 @@ public sealed partial class AddGameAccountsWindow : Window
     {
         InitializeComponent();
         _accounts = available?.ToList() ?? new List<AccountInfo>();
-        FontScale.Apply(Content as DependencyObject);
 
         ApplyLanguage();
         Rebuild();
@@ -59,8 +58,8 @@ public sealed partial class AddGameAccountsWindow : Window
 
         if (AppWindow is { } window)
         {
-            int width = (int)Math.Round(Width * FontScale.Current);
-            int height = (int)Math.Round(Height * FontScale.Current);
+            int width = Width;
+            int height = Height;
             var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Primary);
             width = Math.Min(width, (int)(area.WorkArea.Width * 0.92));
             height = Math.Min(height, (int)(area.WorkArea.Height * 0.92));
@@ -146,7 +145,6 @@ public sealed partial class AddGameAccountsWindow : Window
         EmptyText.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ListHost.Children.Add(new Border { Height = 8 });
-        FontScale.Apply(ListHost);
         UpdateControls();
     }
 
@@ -165,7 +163,7 @@ public sealed partial class AddGameAccountsWindow : Window
 
         var name = new TextBlock
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
+            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
             Foreground = new SolidColorBrush(Colors.White),
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -177,7 +175,7 @@ public sealed partial class AddGameAccountsWindow : Window
 
         var last = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
+            Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
             Foreground = Muted,
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,

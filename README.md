@@ -38,6 +38,17 @@
 - Hide the Status, Last launch and Data columns in Settings and restore them later.
 - Multi-select for bulk actions: refresh, copy cookies, delete.
 
+### Games
+- Games mode adds a shelf of covers with bound accounts and quick launching.
+- Add a game by place ID or link — the name, icon and banner are fetched
+  automatically.
+- Every game gets a short 4-character tag and its own colour; tags appear on the
+  shelf and in the account list.
+- The account list shows up to three tags and hides the rest behind "..." — hover
+  to see every game.
+- Each game page mirrors the main list: same columns, sorting, favourites and
+  bulk actions.
+
 ### Launching
 - Start the Roblox launcher or a specific experience.
 - Join a server by ID, or jump straight to a player by nickname.
@@ -57,7 +68,6 @@
   background.
 - Adjustable background blur and accent colour: pick any accent and the
   buttons, selection, tabs and highlights follow live, without a restart.
-- Global font-size multiplier from 80% to 140% in Settings → Miscellaneous.
 - The Unbounded typeface for headings and controls, with full Cyrillic support.
 - English and Russian, switchable in Settings.
 - Built-in changelog and About section.

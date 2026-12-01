@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -32,7 +32,6 @@ public sealed partial class BrowserLoginWindow : Window
     public BrowserLoginWindow()
     {
         InitializeComponent();
-        FontScale.Apply(Content as DependencyObject);
         Title = Strings.I["login.title"];
         LoadingText.Text = Strings.I["login.loading"];
 

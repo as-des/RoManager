@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RoManager.Core;
@@ -8,6 +9,8 @@ namespace RoManager.Core;
 /**
  * A game slot on the games dashboard: a Roblox place with its name and
  * cached artwork. Accounts are bound to it through AccountInfo.GameTags.
+ * Tag is the short 4-character label shown in account rows; slots created
+ * before tags existed fall back to a label derived from the game name.
  */
 public sealed class GameEntry
 {
@@ -18,6 +21,18 @@ public sealed class GameEntry
     public string IconFile = "";
     public string BannerFile = "";
     public string AddedAt = "";
+    /** User-chosen 4-character tag, e.g. BLOX. */
+    public string Tag = "";
+    /** Accent colour of the tag badge as #rrggbb. */
+    public string TagColor = "";
+
+    [JsonIgnore]
+    public string DisplayTag => string.IsNullOrWhiteSpace(Tag)
+        ? GameCatalog.MakeTag(Name, PlaceId)
+        : Tag;
+
+    [JsonIgnore]
+    public string DisplayColor => GameCatalog.NormalizeTagColor(TagColor, PlaceId);
 }
 
 /**
@@ -42,6 +57,45 @@ public static class GameCatalog
 
     public static string ArtPath(string file) =>
         string.IsNullOrEmpty(file) ? null : Path.Combine(ArtDir, file);
+
+    /** Badge palette shared by the add-game dialog and the fallback colours. */
+    public static readonly string[] TagPalette =
+    {
+        "#3b82f6", "#8b5cf6", "#ec4899", "#ef4444",
+        "#f59e0b", "#10b981", "#06b6d4", "#64748b",
+    };
+
+    /**
+     * Builds a 4-character uppercase tag from a game name. Non-empty letters
+     * and digits come first; the place id fills the rest, then X. Used for
+     * slots created before custom tags existed.
+     */
+    public static string MakeTag(string name, string placeId)
+    {
+        var chars = new List<char>(4);
+        foreach (var ch in name ?? "")
+        {
+            if (!char.IsLetterOrDigit(ch)) continue;
+            chars.Add(char.ToUpperInvariant(ch));
+            if (chars.Count == 4) break;
+        }
+
+        var digits = new string((placeId ?? "").Where(char.IsDigit).ToArray());
+        for (int i = 0; chars.Count < 4 && i < digits.Length; i++)
+            chars.Add(digits[i]);
+        while (chars.Count < 4) chars.Add('X');
+        return new string(chars.ToArray());
+    }
+
+    /** Returns a valid #rrggbb colour; a stable palette entry when the value is bad. */
+    public static string NormalizeTagColor(string color, string placeId)
+    {
+        if (Regex.IsMatch(color ?? "", "^#[0-9a-fA-F]{6}$")) return color.ToLowerInvariant();
+
+        int hash = 0;
+        foreach (var ch in placeId ?? "") hash = (hash * 31 + ch) & 0x7fffffff;
+        return TagPalette[hash % TagPalette.Length];
+    }
 
     /**
      * Fetches metadata and artwork for a place. Returns err when the game name

@@ -16,7 +16,6 @@ namespace RoManager.App;
 public sealed partial class AddAccountWindow : Window
 {
     const int Width = 460;
-    const int Height = 312;
 
     public Action BrowserRequested { get; set; }
     public Action<string> CookieRequested { get; set; }
@@ -24,7 +23,6 @@ public sealed partial class AddAccountWindow : Window
     public AddAccountWindow()
     {
         InitializeComponent();
-        FontScale.Apply(Content as DependencyObject);
 
         var s = Strings.I;
         Title = s["add.title"];
@@ -40,10 +38,9 @@ public sealed partial class AddAccountWindow : Window
 
         if (AppWindow is { } window)
         {
-            // Dialog boxes keep their proportions when the font is scaled.
-            int width = (int)Math.Round(Width * FontScale.Current);
-            int height = (int)Math.Round(Height * FontScale.Current);
-            window.Resize(new SizeInt32(width, height));
+            // Height follows the measured content, so short forms do not get
+            // large empty bands above and below.
+            DialogSizing.FitToContent(this, Width);
             var iconPath = Path.Combine(AppContext.BaseDirectory, "app.ico");
             if (File.Exists(iconPath)) window.SetIcon(iconPath);
             if (window.Presenter is OverlappedPresenter presenter)
@@ -56,8 +53,8 @@ public sealed partial class AddAccountWindow : Window
             // Centred on the main window, like a regular dialog.
             if (App.Window?.AppWindow is { } main)
             {
-                int x = main.Position.X + (main.Size.Width - width) / 2;
-                int y = main.Position.Y + (main.Size.Height - height) / 2;
+                int x = main.Position.X + (main.Size.Width - window.Size.Width) / 2;
+                int y = main.Position.Y + (main.Size.Height - window.Size.Height) / 2;
                 window.Move(new PointInt32(Math.Max(0, x), Math.Max(0, y)));
             }
         }

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -73,7 +73,6 @@ public sealed partial class MainWindow : Window
             e.WindowActivationState != WindowActivationState.Deactivated);
 
         UiEvents.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLanguage);
-        UiEvents.AppearanceChanged += () => DispatcherQueue.TryEnqueue(() => FontScale.Apply(Content));
         CoreHost.Status = (text, kind) => DispatcherQueue.TryEnqueue(() => SetStatus(text, kind));
         CoreHost.AccountsChanged = () => DispatcherQueue.TryEnqueue(() => _dashboard?.Reload());
 
@@ -176,7 +175,6 @@ public sealed partial class MainWindow : Window
         _landing.StartRequested += OnStartRequested;
         _landing.ApplyLanguage();
         ContentHost.Content = _landing;
-        FontScale.Apply(_landing);
         AuthTopBar.Visibility = Visibility.Visible;
         StatusBar.Visibility = Visibility.Collapsed;
     }
@@ -190,7 +188,6 @@ public sealed partial class MainWindow : Window
         _wizard.CancelRequested += ShowLanding;
         _wizard.Restart(haveAccess);
         ContentHost.Content = _wizard;
-        FontScale.Apply(_wizard);
         AuthTopBar.Visibility = Visibility.Collapsed;
         StatusBar.Visibility = Visibility.Collapsed;
     }
@@ -205,7 +202,6 @@ public sealed partial class MainWindow : Window
         _dashboard.ApplyLanguage();
         _dashboard.Reload();
         ContentHost.Content = _dashboard;
-        FontScale.Apply(_dashboard);
         AuthTopBar.Visibility = Visibility.Collapsed;
         StatusBar.Visibility = Visibility.Visible;
         SetStatus(Strings.I["dash.ready"], "idle");
@@ -300,7 +296,7 @@ public sealed partial class MainWindow : Window
 
                 row.Children.Add(new TextBlock
                 {
-                    Text = "—",
+                    Text = "вЂ”",
                     Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x6B, 0x72, 0x80)),
                     FontSize = 13.5,
                     Margin = new Thickness(0, 0, 8, 0),

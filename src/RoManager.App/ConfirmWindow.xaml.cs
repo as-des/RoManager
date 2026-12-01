@@ -15,7 +15,6 @@ namespace RoManager.App;
 public sealed partial class ConfirmWindow : Window
 {
     const int Width = 470;
-    const int Height = 300;
 
     readonly TaskCompletionSource<bool> _result =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -25,7 +24,6 @@ public sealed partial class ConfirmWindow : Window
                          string confirmText, bool danger = false)
     {
         InitializeComponent();
-        FontScale.Apply(Content as DependencyObject);
 
         Title = title;
         HeadingText.Text = heading;
@@ -40,9 +38,9 @@ public sealed partial class ConfirmWindow : Window
 
         if (AppWindow is { } window)
         {
-            int width = (int)Math.Round(Width * FontScale.Current);
-            int height = (int)Math.Round(Height * FontScale.Current);
-            window.Resize(new SizeInt32(width, height));
+            // Height follows the confirmation text: long lists grow instead
+            // of clipping, short ones stay compact.
+            DialogSizing.FitToContent(this, Width);
             var iconPath = Path.Combine(AppContext.BaseDirectory, "app.ico");
             if (File.Exists(iconPath)) window.SetIcon(iconPath);
             if (window.Presenter is OverlappedPresenter presenter)
@@ -54,8 +52,8 @@ public sealed partial class ConfirmWindow : Window
 
             if (App.Window?.AppWindow is { } main)
             {
-                int x = main.Position.X + (main.Size.Width - width) / 2;
-                int y = main.Position.Y + (main.Size.Height - height) / 2;
+                int x = main.Position.X + (main.Size.Width - window.Size.Width) / 2;
+                int y = main.Position.Y + (main.Size.Height - window.Size.Height) / 2;
                 window.Move(new PointInt32(Math.Max(0, x), Math.Max(0, y)));
             }
         }

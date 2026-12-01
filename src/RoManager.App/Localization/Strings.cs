@@ -90,10 +90,6 @@ public sealed class Strings
         ["settings.accentHint"] = (
             "Цвет кнопок, выделения и активных элементов. Применяется после сохранения.",
             "Colour of buttons, selection and active elements. Applies after saving."),
-        ["settings.fontScale"] = ("Размер шрифта", "Font size"),
-        ["settings.fontScaleHint"] = (
-            "Общий множитель для текста интерфейса: 100% — обычный размер. Применяется после сохранения.",
-            "Global multiplier for interface text: 100% is the normal size. Applies after saving."),
         ["settings.animatedBg"] = ("Анимированный фон", "Animated background"),
         ["settings.session"] = ("Сессия и аккаунты", "Session & accounts"),
         ["settings.managerSession"] = ("Вход в менеджер", "Manager sign-in"),
@@ -266,6 +262,8 @@ public sealed class Strings
         ["dash.gameTagMany"] = ("Привязать выбранные ({0})", "Bind selected ({0})"),
         ["dash.gameTaggedMany"] = ("Привязано аккаунтов: {0}", "Accounts bound: {0}"),
         ["dash.gameTagColumn"] = ("Игра", "Game"),
+        ["dash.tagsColumn"] = ("Теги", "Tags"),
+        ["dash.tagsMore"] = ("Ещё тегов: {0}", "More tags: {0}"),
         ["dash.gameAccountsSearch"] = ("Поиск по аккаунтам", "Search accounts"),
         ["dash.gameConnectTitle"] = ("Подключение", "Connection"),
         ["dash.gameConnectChoose"] = ("Выберите один аккаунт в таблице, чтобы подключиться.",
@@ -311,6 +309,15 @@ public sealed class Strings
                                "Could not fetch the game name. Check the ID and your connection."),
         ["addGame.add"] = ("Добавить игру", "Add game"),
         ["addGame.exists"] = ("Эта игра уже есть в списке.", "This game is already in the list."),
+        ["addGame.tagLabel"] = ("Тег игры (4 символа)", "Game tag (4 characters)"),
+        ["addGame.tagPlaceholder"] = ("BLOX", "BLOX"),
+        ["addGame.tagHint"] = (
+            "Короткий тег из 4 символов: он будет виден в списке аккаунтов.",
+            "A short 4-character tag shown in the account list."),
+        ["addGame.colorLabel"] = ("Цвет тега", "Tag colour"),
+        ["addGame.badTag"] = (
+            "Тег должен содержать ровно 4 символа без пробелов.",
+            "The tag must contain exactly 4 characters without spaces."),
 
         // добавление аккаунта
         ["add.title"] = ("Добавить аккаунт", "Add account"),

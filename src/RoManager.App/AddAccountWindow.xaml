@@ -5,7 +5,7 @@
     Title="Add account">
 
     <Grid Background="{StaticResource AppBg}" Padding="22,20,22,18">
-        <StackPanel VerticalAlignment="Center">
+        <StackPanel>
             <!-- Main path: sign in through the browser -->
             <Button x:Name="BrowserButton" Style="{StaticResource AppPrimaryButton}"
                     Height="46" Click="OnBrowser">

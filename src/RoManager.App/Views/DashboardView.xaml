@@ -78,6 +78,7 @@
                             <ColumnDefinition x:Name="ColStatusWidth" Width="16*" />
                             <ColumnDefinition x:Name="ColLastWidth" Width="25*" />
                             <ColumnDefinition x:Name="ColDataWidth" Width="25*" />
+                            <ColumnDefinition x:Name="ColTagsWidth" Width="30*" />
                             <ColumnDefinition Width="34" />
                         </Grid.ColumnDefinitions>
 
@@ -121,7 +122,12 @@
                             </StackPanel>
                         </Border>
 
-                        <FontIcon Grid.Column="5" Glyph="&#xE734;" FontSize="13"
+                        <Border x:Name="HeaderTags" Grid.Column="5" Background="Transparent" Padding="0,0,10,12"
+                                Visibility="Collapsed">
+                            <TextBlock x:Name="ColTags" Style="{StaticResource AppCaption}" />
+                        </Border>
+
+                        <FontIcon Grid.Column="6" Glyph="&#xE734;" FontSize="13"
                                   Foreground="{StaticResource AppMuted}"
                                   HorizontalAlignment="Center" VerticalAlignment="Center"
                                   Margin="0,0,0,12" />

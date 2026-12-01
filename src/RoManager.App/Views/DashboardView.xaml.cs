@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -128,6 +128,7 @@ public sealed partial class DashboardView : UserControl
         ColStatus.Text = s["dash.colStatus"];
         ColLast.Text = s["dash.colLast"];
         ColData.Text = s["dash.colData"];
+        ColTags.Text = s["dash.tagsColumn"];
         ActionsTitle.Text = s["dash.actions"];
         AddText.Text = s["dash.add"];
         DeleteButton.Tag = s["dash.delete"];
@@ -195,6 +196,7 @@ public sealed partial class DashboardView : UserControl
         ApplyColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, 16);
         ApplyColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, 25);
         ApplyColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, 25);
+        ApplyColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, 30);
 
         // A hidden column cannot stay the active sort: fall back to the name.
         if (!DashboardPrefs.ShowStatus && _sortColumn == "status") _sortColumn = "name";
@@ -252,7 +254,6 @@ public sealed partial class DashboardView : UserControl
         }
 
         AccountList.Children.Add(BuildSpacer());
-        FontScale.Apply(AccountList);
         UpdateControls(accounts);
         ReloadGames();
     }
@@ -350,6 +351,56 @@ public sealed partial class DashboardView : UserControl
 
     static FrameworkElement BuildSpacer() => new Border { Height = 8 };
 
+    /**
+     * Tag column of the main accounts table. Only shown in games mode; at
+     * most three badges fit, the rest collapse into an ellipsis badge whose
+     * tooltip lists every bound game.
+     */
+    FrameworkElement BuildAccountTags(AccountInfo account)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+
+        var games = new List<GameEntry>();
+        var catalog = Vault.Games ?? new List<GameEntry>();
+        foreach (var placeId in account?.GameTags ?? new List<string>())
+        {
+            var game = catalog.FirstOrDefault(g => g.PlaceId == placeId);
+            if (game != null) games.Add(game);
+        }
+
+        if (games.Count == 0)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "—",
+                Foreground = MutedBrush,
+                FontSize = 13.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            return panel;
+        }
+
+        int shown = Math.Min(3, games.Count);
+        for (int i = 0; i < shown; i++)
+            panel.Children.Add(TagBadge.Create(games[i]));
+
+        if (games.Count > shown)
+        {
+            var more = TagBadge.More(games.Count - shown);
+            ToolTipService.SetToolTip(more, string.Join("\n",
+                games.Select(g => g.DisplayTag + " — " + g.Name)));
+            panel.Children.Add(more);
+        }
+
+        return panel;
+    }
+
     FrameworkElement BuildRow(AccountInfo account, int index)
     {
         bool selected = _selected.Contains(account.Id);
@@ -368,6 +419,10 @@ public sealed partial class DashboardView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
             Width = DashboardPrefs.ShowData ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.GameMode ? new GridLength(20, GridUnitType.Star) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
 
@@ -397,7 +452,7 @@ public sealed partial class DashboardView : UserControl
 
         var name = new TextBlock
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
+            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
             Foreground = TextBrush,
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -438,7 +493,7 @@ public sealed partial class DashboardView : UserControl
         {
             var last = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
+                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
                 Foreground = MutedBrush,
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -461,6 +516,13 @@ public sealed partial class DashboardView : UserControl
             };
             Grid.SetColumn(data, 4);
             grid.Children.Add(data);
+        }
+
+        if (DashboardPrefs.GameMode)
+        {
+            var tags = BuildAccountTags(account);
+            Grid.SetColumn(tags, 5);
+            grid.Children.Add(tags);
         }
 
         // Favourite: star in the last column.
@@ -487,7 +549,7 @@ public sealed partial class DashboardView : UserControl
             Vault.Save();
             Reload();
         };
-        Grid.SetColumn(star, 5);
+        Grid.SetColumn(star, 6);
         grid.Children.Add(star);
 
         var row = new Border
@@ -625,7 +687,7 @@ public sealed partial class DashboardView : UserControl
         if (_selected.Count == 1)
         {
             var acc = Vault.Find(_selected.First());
-            CoreHost.PushStatus(Strings.I.F("dash.selectedOne", acc?.Name ?? "—"), "idle");
+            CoreHost.PushStatus(Strings.I.F("dash.selectedOne", acc?.Name ?? "вЂ”"), "idle");
             return;
         }
         CoreHost.PushStatus(Strings.I.F("dash.selectedMany", _selected.Count), "idle");
@@ -785,7 +847,7 @@ public sealed partial class DashboardView : UserControl
         timer.Tick += (_, _) =>
         {
             double t = Math.Clamp((DateTime.UtcNow - started).TotalMilliseconds / 300.0, 0, 1);
-            // cubic-bezier(0.25, 0.8, 0.25, 1) ≈ EaseOutCubic.
+            // cubic-bezier(0.25, 0.8, 0.25, 1) в‰€ EaseOutCubic.
             double e = 1 - Math.Pow(1 - t, 3);
             for (int i = 0; i < 3; i++)
                 SetManageGrow(i, from[i] + (to[i] - from[i]) * e);
@@ -1120,7 +1182,7 @@ public sealed partial class DashboardView : UserControl
         var ids = _selected.ToArray();
         try
         {
-            var names = ids.Select(id => Vault.Find(id)?.Name ?? "—").ToList();
+            var names = ids.Select(id => Vault.Find(id)?.Name ?? "вЂ”").ToList();
             var dialog = new DeleteAccountWindow(names);
             if (!await dialog.ShowAsync()) return;
 
@@ -1156,6 +1218,7 @@ public sealed partial class DashboardView : UserControl
         bool wasEnabled = _gameMode;
         _gameMode = enabled;
         DashTabs.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        ApplyColumnVisibility();
 
         if (!enabled)
         {
@@ -1165,12 +1228,14 @@ public sealed partial class DashboardView : UserControl
             DashBody.Visibility = Visibility.Visible;
             StyleGameTabs();
             ApplyResponsiveLayout();
+            Reload();
             return;
         }
 
         // Enabling the mode opens the games shelf first, as requested.
         if (!wasEnabled) ShowGamesPage();
         else StyleGameTabs();
+        Reload();
     }
 
     void ShowGamesPage()
@@ -1256,7 +1321,6 @@ public sealed partial class DashboardView : UserControl
             _gameTiles.Add(tile);
         }
 
-        FontScale.Apply(GamesGrid);
         LayoutGameTiles();
         RepairGamesArt(games);
     }
@@ -1475,6 +1539,14 @@ public sealed partial class DashboardView : UserControl
         });
         content.Children.Add(info);
 
+        // Custom game tag in the top-right corner; the checkbox uses the left.
+        var tag = TagBadge.Create(game, withTooltip: false);
+        tag.HorizontalAlignment = HorizontalAlignment.Right;
+        tag.VerticalAlignment = VerticalAlignment.Top;
+        tag.Margin = new Thickness(10);
+        ToolTipService.SetToolTip(tag, game.Name);
+        content.Children.Add(tag);
+
         // Mass-selection overlay: a checkbox in the corner of every card.
         if (selecting)
         {
@@ -1557,7 +1629,6 @@ public sealed partial class DashboardView : UserControl
         GameIconPlaceholder.Visibility = hasArt ? Visibility.Collapsed : Visibility.Visible;
 
         GameDetailPage.Visibility = Visibility.Visible;
-        FontScale.Apply(GameDetailPage);
         ApplyGameColumnVisibility();
         UpdateGameSortIcons();
         ReloadGameAccounts();
@@ -1617,7 +1688,6 @@ public sealed partial class DashboardView : UserControl
         GameAccountsEmpty.Visibility = _gameView.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         GamePanelCount.Text = Strings.I.F("dash.gameAccountsCount", accounts.Count);
 
-        FontScale.Apply(GameAccountList);
         UpdateGameControls();
     }
 
@@ -1813,7 +1883,7 @@ public sealed partial class DashboardView : UserControl
 
         var name = new TextBlock
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
+            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
             Foreground = TextBrush,
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1854,7 +1924,7 @@ public sealed partial class DashboardView : UserControl
         {
             var last = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
+                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
                 Foreground = MutedBrush,
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1880,34 +1950,9 @@ public sealed partial class DashboardView : UserControl
             grid.Children.Add(data);
         }
 
-        // Game tag column: the chip that binds the account to the slot.
-        var chip = new Border
-        {
-            CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(8, 3, 10, 3),
-            Background = new SolidColorBrush(Color.FromArgb(0x24, AccentColor.R, AccentColor.G, AccentColor.B)),
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        var chipContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-        chipContent.Children.Add(new FontIcon
-        {
-            Glyph = "\uE8EC",
-            FontSize = 10,
-            Foreground = accent,
-        });
-        chipContent.Children.Add(new TextBlock
-        {
-            Text = game.Name,
-            FontSize = 11,
-            Foreground = accent,
-            MaxLines = 1,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 150,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        chip.Child = chipContent;
+        // Game tag column: the same 4-character badge as elsewhere.
+        var chip = TagBadge.Create(game);
+        chip.Margin = new Thickness(0, 0, 10, 0);
         Grid.SetColumn(chip, 5);
         grid.Children.Add(chip);
 
@@ -1974,7 +2019,7 @@ public sealed partial class DashboardView : UserControl
         if (game == null) return;
 
         var ids = _gameAccountSelected.ToArray();
-        var names = ids.Select(id => Vault.Find(id)?.Name ?? "—").ToList();
+        var names = ids.Select(id => Vault.Find(id)?.Name ?? "вЂ”").ToList();
         var s = Strings.I;
         var confirm = new ConfirmWindow(
             s["dash.gameUnbindHeading"],

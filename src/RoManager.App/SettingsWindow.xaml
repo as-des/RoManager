@@ -171,18 +171,6 @@
                     </Grid>
                     <TextBlock x:Name="AccentHint" Style="{StaticResource AppRowHint}" Margin="0,0,0,14" />
 
-                    <Grid Margin="0,0,0,6">
-                        <TextBlock x:Name="FontScaleLabel" Style="{StaticResource AppRowTitle}" />
-                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                            <Slider x:Name="FontScaleSlider" Width="170" Minimum="0.8" Maximum="1.4"
-                                    StepFrequency="0.05" ValueChanged="OnFontScaleChanged" VerticalAlignment="Center" />
-                            <TextBlock x:Name="FontScaleValue" Style="{StaticResource AppBody}" Width="46"
-                                       TextAlignment="Right" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="FontScaleHint" Style="{StaticResource AppRowHint}"
-                               TextWrapping="Wrap" Margin="0,0,0,14" />
-
                     <TextBlock x:Name="ColumnsTitle" Style="{StaticResource AppSectionTitle}" Margin="0,8,0,10" />
                     <StackPanel Spacing="4">
                         <CheckBox x:Name="ShowStatusColumnCheck" Style="{StaticResource AppCheckBox}"

@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow : Window
         {
             appWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         }
-        FitToFontScale();
+        FitWindow();
         WindowChrome.ApplyDark(this);
         // Owned by the main window, so Settings closes with it.
         WindowChrome.SetOwner(this, App.Window);
@@ -61,9 +61,6 @@ public sealed partial class SettingsWindow : Window
         // not only after reopening the window.
         UiEvents.LanguageChanged += OnLanguageChanged;
         Closed += (_, _) => UiEvents.LanguageChanged -= OnLanguageChanged;
-
-        // The window is created after the current multiplier is known.
-        FontScale.Apply(Content as DependencyObject);
     }
 
     void OnLanguageChanged() => DispatcherQueue.TryEnqueue(ApplyLanguage);
@@ -89,18 +86,15 @@ public sealed partial class SettingsWindow : Window
     }
 
     /**
-     * Keeps the fixed-width layout usable at every font scale: the window grows
-     * with the multiplier instead of clipping the right column and the tabs.
+     * Fixed settings window size, clamped to the work area so the right
+     * column and the tabs stay usable on small screens.
      */
-    void FitToFontScale()
+    void FitWindow()
     {
         if (AppWindow is not { } appWindow) return;
 
-        double scale = AppearanceConfig.Current.FontScale;
-        if (!double.IsFinite(scale) || scale <= 0) scale = 1.0;
-
-        int width = (int)Math.Round(536 * scale);
-        int height = (int)Math.Round(679 * Math.Min(scale, 1.2));
+        int width = 536;
+        int height = 679;
 
         try
         {
@@ -127,8 +121,6 @@ public sealed partial class SettingsWindow : Window
         LanguageLabel.Text = s["settings.language"];
         AccentLabel.Text = s["settings.accent"];
         AccentHint.Text = s["settings.accentHint"];
-        FontScaleLabel.Text = s["settings.fontScale"];
-        FontScaleHint.Text = s["settings.fontScaleHint"];
 
         ColumnsTitle.Text = s["settings.columns"].ToUpperInvariant();
         ShowStatusColumnCheck.Content = s["settings.colStatus"];
@@ -324,8 +316,6 @@ public sealed partial class SettingsWindow : Window
         AccentBox.Text = ap.Accent;
         BlurSlider.Value = ap.Blur;
         BlurValue.Text = ((int)Math.Round(ap.Blur)).ToString();
-        FontScaleSlider.Value = ap.FontScale;
-        FontScaleValue.Text = Percent(ap.FontScale);
         UpdateSwatches();
     }
 
@@ -402,14 +392,6 @@ public sealed partial class SettingsWindow : Window
         if (BlurValue == null) return;
         BlurValue.Text = ((int)Math.Round(BlurSlider.Value)).ToString();
     }
-
-    void OnFontScaleChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (FontScaleValue == null) return;
-        FontScaleValue.Text = Percent(FontScaleSlider.Value);
-    }
-
-    static string Percent(double scale) => ((int)Math.Round(scale * 100)) + "%";
 
     /* ---------- values ---------- */
 
@@ -564,11 +546,8 @@ public sealed partial class SettingsWindow : Window
             {
                 Accent = AccentBox.Text,
                 Blur = BlurSlider.Value,
-                FontScale = FontScaleSlider.Value,
             });
             UiEvents.RaiseAppearanceChanged();
-            FontScale.Apply(Content as DependencyObject);
-            FitToFontScale();
 
             SaveStatus.Text = Strings.I["status.settingsSaved"];
             CoreHost.PushStatus(Strings.I["status.settingsSaved"], "success");
