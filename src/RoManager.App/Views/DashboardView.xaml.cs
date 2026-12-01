@@ -59,6 +59,8 @@ public sealed partial class DashboardView : UserControl
     /** Place ids selected in the tag filter; empty means no filter. */
     readonly HashSet<string> _tagFilter = new();
     Button _tagFilterClearButton;
+    Popup _tagFilterPopup;
+    long _tagFilterClosedAt;
 
     public event Action LogoutRequested;
     public event Action SettingsRequested;
@@ -329,6 +331,15 @@ public sealed partial class DashboardView : UserControl
 
     void OnOpenTagFilter(object sender, RoutedEventArgs e)
     {
+        // Second click on the button (or the light-dismiss click that closed it)
+        // should not immediately reopen the card.
+        if (_tagFilterPopup is { IsOpen: true })
+        {
+            CloseTagFilter();
+            return;
+        }
+        if (Environment.TickCount64 - _tagFilterClosedAt < 200) return;
+
         var games = (Vault.Games ?? new List<GameEntry>())
             .OrderBy(g => g.Name ?? "", StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -362,7 +373,9 @@ public sealed partial class DashboardView : UserControl
                     Spacing = 8,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
-                row.Children.Add(TagBadge.Create(game, withTooltip: false));
+                var badge = TagBadge.Create(game, withTooltip: false);
+                badge.Margin = new Thickness(8, 0, 0, 0);
+                row.Children.Add(badge);
                 row.Children.Add(new TextBlock
                 {
                     Text = game.Name,
@@ -380,6 +393,7 @@ public sealed partial class DashboardView : UserControl
                     MinHeight = 0,
                     Height = 27,
                     Padding = new Thickness(0, 0, 4, 0),
+                    VerticalContentAlignment = VerticalAlignment.Center,
                     IsChecked = _tagFilter.Contains(game.PlaceId),
                 };
                 string placeId = game.PlaceId;
@@ -417,26 +431,70 @@ public sealed partial class DashboardView : UserControl
         _tagFilterClearButton = clear;
         root.Children.Add(clear);
 
-        var flyout = new Flyout
+        var cardBrush = (Brush)Application.Current.Resources["AppFlyoutCard"];
+        var card = new Border
         {
-            Content = root,
-            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
-            FlyoutPresenterStyle = (Style)Application.Current.Resources["AppFilterFlyout"],
+            Background = cardBrush,
+            BorderBrush = (Brush)Application.Current.Resources["AppBorder"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 8, 0, 0),
+            Child = root,
         };
+
+        // Triangle tail glued to the button. Drawn after the card so its base
+        // covers the card's top border line where the two meet.
+        var tail = new Polygon
+        {
+            Points =
+            {
+                new Point(0, 10),
+                new Point(8, 0),
+                new Point(16, 10),
+            },
+            Fill = cardBrush,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(10, 0, 0, 0),
+        };
+
+        var shell = new Grid();
+        shell.Children.Add(card);
+        shell.Children.Add(tail);
+
+        var anchor = TagFilterButton.TransformToVisual(null)
+            .TransformPoint(new Point(0, TagFilterButton.ActualHeight));
+        var popup = new Popup
+        {
+            Child = shell,
+            IsLightDismissEnabled = true,
+            XamlRoot = XamlRoot,
+            HorizontalOffset = anchor.X,
+            VerticalOffset = anchor.Y,
+        };
+        _tagFilterPopup = popup;
+
         clear.Click += (_, _) =>
         {
             _tagFilter.Clear();
             UpdateTagFilterButton();
             Reload();
-            flyout.Hide();
+            CloseTagFilter();
         };
 
-        // Scale-up entrance to match the app's animated feel.
+        popup.Closed += (_, _) =>
+        {
+            if (_tagFilterPopup == popup) _tagFilterPopup = null;
+            _tagFilterClosedAt = Environment.TickCount64;
+        };
+
+        // Scale-up entrance from the button, to match the app's animated feel.
         var scale = new ScaleTransform { ScaleX = 0.94, ScaleY = 0.94 };
-        root.RenderTransformOrigin = new Point(0.5, 0);
-        root.RenderTransform = scale;
-        root.Opacity = 0;
-        flyout.Opened += (_, _) =>
+        shell.RenderTransformOrigin = new Point(18.0 / 274.0, 0);
+        shell.RenderTransform = scale;
+        shell.Opacity = 0;
+        popup.Opened += (_, _) =>
         {
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             var story = new Storyboard();
@@ -454,11 +512,16 @@ public sealed partial class DashboardView : UserControl
             }
             Animate(scale, "ScaleX");
             Animate(scale, "ScaleY");
-            Animate(root, "Opacity");
+            Animate(shell, "Opacity");
             story.Begin();
         };
 
-        flyout.ShowAt(TagFilterButton);
+        popup.IsOpen = true;
+    }
+
+    void CloseTagFilter()
+    {
+        if (_tagFilterPopup is { IsOpen: true }) _tagFilterPopup.IsOpen = false;
     }
 
     void SetTagFilter(string placeId, bool selected)
@@ -1394,6 +1457,7 @@ public sealed partial class DashboardView : UserControl
 
         if (!enabled)
         {
+            CloseTagFilter();
             _tagFilter.Clear();
             UpdateTagFilterButton();
             ExitGameSelection();

@@ -232,16 +232,10 @@
         </Setter>
     </Style>
 
-    <!-- Multi-select tag filter flyout: same dark glass card as the rest of the app -->
-    <Style x:Key="AppFilterFlyout" TargetType="FlyoutPresenter">
-        <Setter Property="Background" Value="#F21A1D26" />
-        <Setter Property="BorderBrush" Value="#26FFFFFF" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="12" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="MaxWidth" Value="340" />
-    </Style>
+    <!-- Tag filter card: the app's card tint with a light blur, so it reads
+         like the panels behind it and stays legible over the account table. -->
+    <AcrylicBrush x:Key="AppFlyoutCard" TintColor="#12141C" TintOpacity="0.8"
+                  TintLuminosityOpacity="0.25" FallbackColor="#F212141C" />
 
     <!-- ========== Buttons ========== -->
     <Style x:Key="AppPrimaryButton" TargetType="Button">
