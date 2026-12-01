@@ -158,6 +158,7 @@ static class Vault
     public sealed class AccountRepo
     {
         public List<AccountInfo> Accounts = new();
+        public List<GameEntry> Games = new();
         public UserSettings Settings = new();
     }
     public sealed class UserSettings
@@ -267,7 +268,12 @@ static class Vault
                 }
                 var json = DecryptStore(doc.RootElement, salt, phrase, pin, check, key);
                 if (path != FilePath) CoreHost.Log("vault restored from .bak");
-                return JsonSerializer.Deserialize<AccountRepo>(json, Jsons.Opt) ?? new AccountRepo();
+                var repo = JsonSerializer.Deserialize<AccountRepo>(json, Jsons.Opt) ?? new AccountRepo();
+                // Older vaults have no game fields; keep the lists non-null.
+                repo.Games ??= new List<GameEntry>();
+                foreach (var account in repo.Accounts)
+                    account.GameTags ??= new List<string>();
+                return repo;
             }
             catch (Exception ex)
             {
@@ -350,6 +356,52 @@ static class Vault
     public static UserSettings Settings => _repo.Settings;
     public static AccountInfo Find(long id) => _repo.Accounts.FirstOrDefault(a => a.Id == id);
 
+    /* ---------- game slots ---------- */
+
+    public static List<GameEntry> Games => _repo.Games;
+
+    public static GameEntry FindGame(string placeId) =>
+        _repo.Games.FirstOrDefault(g => g.PlaceId == placeId);
+
+    public static void AddGame(GameEntry entry)
+    {
+        _repo.Games.RemoveAll(g => g.PlaceId == entry.PlaceId);
+        _repo.Games.Add(entry);
+        Save();
+    }
+
+    public static void RemoveGame(string placeId)
+    {
+        var entry = FindGame(placeId);
+        _repo.Games.RemoveAll(g => g.PlaceId == placeId);
+        foreach (var account in _repo.Accounts)
+            account.GameTags?.Remove(placeId);
+        Save();
+        if (entry != null) GameCatalog.DeleteArt(entry);
+    }
+
+    /** Binds an account to a game slot; the tag is what the games tab reads. */
+    public static bool TagAccount(long accountId, string placeId)
+    {
+        var account = Find(accountId);
+        if (account == null || string.IsNullOrEmpty(placeId)) return false;
+        account.GameTags ??= new List<string>();
+        if (account.GameTags.Contains(placeId)) return false;
+        account.GameTags.Add(placeId);
+        Save();
+        return true;
+    }
+
+    public static void UntagAccount(long accountId, string placeId)
+    {
+        var account = Find(accountId);
+        if (account?.GameTags == null) return;
+        if (account.GameTags.Remove(placeId)) Save();
+    }
+
+    public static List<AccountInfo> AccountsForGame(string placeId) =>
+        _repo.Accounts.Where(a => a.GameTags != null && a.GameTags.Contains(placeId)).ToList();
+
     public static AccountInfo Upsert(AccountInfo a)
     {
         var ex = _repo.Accounts.FirstOrDefault(x => x.UserId == a.UserId && a.UserId > 0);
@@ -403,6 +455,8 @@ public class AccountInfo
     [System.Text.Json.Serialization.JsonIgnore] public bool LaunchTracked;
     /** Favourite account: its row is highlighted in gold. */
     public bool Favorite;
+    /** Place ids of the game slots this account is bound to. */
+    public List<string> GameTags = new();
 }
 
 /* --------------------------------------------------------- ROBLOX API */

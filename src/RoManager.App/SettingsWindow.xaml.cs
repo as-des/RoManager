@@ -166,6 +166,10 @@ public sealed partial class SettingsWindow : Window
         MultiCheck.Content = s["settings.multiLabel"];
         MultiHint.Text = s["settings.multiHint"];
 
+        GamesTitle.Text = s["settings.gamesTitle"].ToUpperInvariant();
+        GameModeCheck.Content = s["settings.gameMode"];
+        GameModeHint.Text = s["settings.gameModeHint"];
+
         PresenceTitle.Text = s["settings.presence"].ToUpperInvariant();
         PresenceCheck.Content = s["settings.showPresence"];
         PresenceRateLabel.Text = s["settings.updateSec"];
@@ -289,7 +293,7 @@ public sealed partial class SettingsWindow : Window
         LockBanner.Visibility = _unlocked ? Visibility.Collapsed : Visibility.Visible;
 
         // Interface and background settings are always available; Roblox sections need sign-in.
-        foreach (var section in new UIElement[] { SessionSection, MultiSection, PresenceSection, FpsSection, BrowserSection, DebugSection })
+        foreach (var section in new UIElement[] { SessionSection, MultiSection, GamesSection, PresenceSection, FpsSection, BrowserSection, DebugSection })
         {
             section.Opacity = _unlocked ? 1 : 0.45;
             section.IsHitTestVisible = _unlocked;
@@ -445,17 +449,29 @@ public sealed partial class SettingsWindow : Window
         ShowStatusColumnCheck.IsChecked = DashboardPrefs.ShowStatus;
         ShowLastColumnCheck.IsChecked = DashboardPrefs.ShowLast;
         ShowDataColumnCheck.IsChecked = DashboardPrefs.ShowData;
+        GameModeCheck.IsChecked = DashboardPrefs.GameMode;
         _loadingColumns = false;
     }
 
-    /** Column visibility applies immediately and survives a restart. */
+    /** Column visibility and the games mode apply immediately and survive a restart. */
     void OnColumnToggled(object sender, RoutedEventArgs e)
     {
         if (_loadingColumns) return;
         DashboardPrefs.Save(
             ShowStatusColumnCheck.IsChecked == true,
             ShowLastColumnCheck.IsChecked == true,
-            ShowDataColumnCheck.IsChecked == true);
+            ShowDataColumnCheck.IsChecked == true,
+            GameModeCheck.IsChecked == true);
+    }
+
+    void OnGameModeToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingColumns) return;
+        DashboardPrefs.Save(
+            ShowStatusColumnCheck.IsChecked == true,
+            ShowLastColumnCheck.IsChecked == true,
+            ShowDataColumnCheck.IsChecked == true,
+            GameModeCheck.IsChecked == true);
     }
 
     static int IntFromText(TextBox box, int fallback)

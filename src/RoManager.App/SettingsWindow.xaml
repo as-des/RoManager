@@ -77,6 +77,16 @@
                         </StackPanel>
                     </ContentControl>
 
+                    <TextBlock x:Name="GamesTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
+                    <ContentControl x:Name="GamesSection" HorizontalContentAlignment="Stretch">
+                        <StackPanel Spacing="8">
+                            <CheckBox x:Name="GameModeCheck" Style="{StaticResource AppCheckBox}"
+                                      Checked="OnGameModeToggled" Unchecked="OnGameModeToggled" />
+                            <TextBlock x:Name="GameModeHint" Style="{StaticResource AppRowHint}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ContentControl>
+
                     <TextBlock x:Name="DebugTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
                     <ContentControl x:Name="DebugSection" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="8">

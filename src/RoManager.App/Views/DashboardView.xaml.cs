@@ -1,10 +1,12 @@
 using System.Text.RegularExpressions;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using RoManager.App.Controls;
 using RoManager.Core;
@@ -27,6 +29,14 @@ public sealed partial class DashboardView : UserControl
     bool _dialogOpen;
     bool _animateManageCollapse;
     AddAccountWindow _addWindow;
+    AddGameWindow _addGameWindow;
+
+    /** game placeId -> selected account id, plus the open slot and search query. */
+    readonly Dictionary<string, long> _gameSelection = new();
+    readonly List<FrameworkElement> _gameTiles = new();
+    string _gamesQuery = "";
+    string _openGameId;
+    bool _gameMode;
 
     /** Accounts in the current display order (search, favourites, sorting). */
     readonly List<AccountInfo> _view = new();
@@ -47,18 +57,27 @@ public sealed partial class DashboardView : UserControl
     static readonly SolidColorBrush TextBrush = new(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush SubtleBrush = new(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush CheckBorder = new(Color.FromArgb(0xFF, 0x44, 0x44, 0x44));
+    static readonly SolidColorBrush TabActiveBg = new(Color.FromArgb(0xFF, 0x1A, 0x1D, 0x24));
+    static readonly SolidColorBrush TabActiveFg = new(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush TabIdleFg = new(Color.FromArgb(0xFF, 0xAA, 0xAA, 0xAA));
+    static readonly SolidColorBrush GameCardBg = new(Color.FromArgb(0xFF, 0x14, 0x16, 0x1B));
+    static readonly SolidColorBrush GameCardBorder = new(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
 
     public DashboardView()
     {
         InitializeComponent();
         ApplyColumnVisibility();
         ApplyLanguage();
+        ApplyGameMode();
         Loaded += (_, _) =>
         {
             ApplyResponsiveLayout();
             AccountsBar.Attach(AccountsScroll);
+            GamesBar.Attach(GamesScroll);
+            LayoutGameTiles();
         };
         SizeChanged += (_, _) => ApplyResponsiveLayout();
+        GamesGrid.SizeChanged += (_, _) => LayoutGameTiles();
 
         // The accent only changes computed elements (checkmarks, row highlights);
         // theme brushes update themselves.
@@ -73,6 +92,7 @@ public sealed partial class DashboardView : UserControl
         DashboardPrefs.Changed += () => DispatcherQueue.TryEnqueue(() =>
         {
             ApplyColumnVisibility();
+            ApplyGameMode();
             if (!IsLoaded) return;
             Reload();
             ApplyManageLayout(animate: false);
@@ -113,7 +133,25 @@ public sealed partial class DashboardView : UserControl
         ToolTipService.SetToolTip(DeleteButton, s["dash.delete"]);
         ToolTipService.SetToolTip(DashboardSettingsButton, s["landing.settings"]);
         ToolTipService.SetToolTip(SearchBox, s["dash.search"]);
+        ToolTipService.SetToolTip(AddGameButton, s["dash.addGame"]);
+        ToolTipService.SetToolTip(GameRemoveButton, s["dash.gameRemove"]);
+
+        GamesTab.Content = s["dash.tabGames"];
+        AccountsTab.Content = s["dash.tabAccounts"];
+        GameSearchBox.PlaceholderText = s["dash.gamesSearch"];
+        AddGameText.Text = s["dash.addGame"];
+        GameAccountsTitle.Text = s["dash.gameAccounts"].ToUpperInvariant();
+        GameAddAccountText.Text = s["dash.gameAddAccount"];
+        GameRefreshText.Text = s["dash.gameRefresh"];
+        GameRemoveText.Text = s["dash.gameRemove"];
+        GameConnectText.Text = s["dash.gameConnect"];
+        GameConnectHint.Text = s["dash.gameConnectHint"];
+        GameAccountsEmpty.Text = s["dash.gameNoAccounts"];
+
         _addWindow?.ApplyLanguage();
+        _addGameWindow?.ApplyLanguage();
+        StyleGameTabs();
+        if (_openGameId != null) OpenGameDetail(_openGameId);
         UpdateSortIcons();
         Reload();
     }
@@ -122,7 +160,9 @@ public sealed partial class DashboardView : UserControl
     public void CloseDialogs()
     {
         try { _addWindow?.Close(); } catch { }
+        try { _addGameWindow?.Close(); } catch { }
         _addWindow = null;
+        _addGameWindow = null;
         _dialogOpen = false;
     }
 
@@ -193,6 +233,7 @@ public sealed partial class DashboardView : UserControl
         AccountList.Children.Add(BuildSpacer());
         FontScale.Apply(AccountList);
         UpdateControls(accounts);
+        ReloadGames();
     }
 
     /** Favourites always come first; within groups the chosen sort applies. */
@@ -991,7 +1032,7 @@ public sealed partial class DashboardView : UserControl
         _dialogOpen = false;
     }
 
-    async Task AddViaBrowser()
+    async Task<AccountInfo> AddViaBrowser()
     {
         try
         {
@@ -1001,35 +1042,36 @@ public sealed partial class DashboardView : UserControl
             if (string.IsNullOrEmpty(cookie))
             {
                 Status(Strings.I["add.noCookie"], "danger");
-                return;
+                return null;
             }
-            await StoreCookie(cookie);
+            return await StoreCookie(cookie);
         }
         catch (Exception ex)
         {
             Status(Strings.I["err.unexpected"] + ex.Message, "danger");
+            return null;
         }
     }
 
-    async Task AddByCookie(string raw)
+    async Task<AccountInfo> AddByCookie(string raw)
     {
         var cookie = (raw ?? "").Trim();
         cookie = Regex.Replace(cookie, @"^(_|\.ROBLOSECURITY=|_ROBLOSECURITY=)", "", RegexOptions.IgnoreCase).Trim();
         if (cookie.Length < 50)
         {
             Status(Strings.I["add.badCookie"], "danger");
-            return;
+            return null;
         }
-        await StoreCookie(cookie);
+        return await StoreCookie(cookie);
     }
 
-    async Task StoreCookie(string cookie)
+    async Task<AccountInfo> StoreCookie(string cookie)
     {
         var v = await Task.Run(() => Roblox.ValidateCookie(cookie));
         if (!v.ok)
         {
             Status(Strings.I["add.invalidCookie"] + v.err, "danger");
-            return;
+            return null;
         }
 
         var account = new AccountInfo
@@ -1044,6 +1086,7 @@ public sealed partial class DashboardView : UserControl
         Vault.Save();
         Reload();
         Status(Strings.I.F("add.added", v.name), "success");
+        return account;
     }
 
     /* ---------- deletion ---------- */
@@ -1080,6 +1123,676 @@ public sealed partial class DashboardView : UserControl
     /* ---------- misc ---------- */
 
     void OnOpenSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+    /* ---------- games mode ---------- */
+
+    void OnGamesTab(object sender, RoutedEventArgs e) => ShowGamesPage();
+    void OnAccountsTab(object sender, RoutedEventArgs e) => ShowAccountsPage();
+
+    /** Shows or hides the games tabs after the Settings toggle changes. */
+    void ApplyGameMode()
+    {
+        bool enabled = DashboardPrefs.GameMode;
+        bool wasEnabled = _gameMode;
+        _gameMode = enabled;
+        DashTabs.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!enabled)
+        {
+            CloseGameDetail();
+            GamesPage.Visibility = Visibility.Collapsed;
+            DashBody.Visibility = Visibility.Visible;
+            StyleGameTabs();
+            ApplyResponsiveLayout();
+            return;
+        }
+
+        // Enabling the mode opens the games shelf first, as requested.
+        if (!wasEnabled) ShowGamesPage();
+        else StyleGameTabs();
+    }
+
+    void ShowGamesPage()
+    {
+        DashBody.Visibility = Visibility.Collapsed;
+        GamesPage.Visibility = Visibility.Visible;
+        CloseGameDetail();
+        StyleGameTabs();
+        ReloadGames();
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            LayoutGameTiles();
+            GamesBar.Attach(GamesScroll);
+        });
+    }
+
+    void ShowAccountsPage()
+    {
+        CloseGameDetail();
+        GamesPage.Visibility = Visibility.Collapsed;
+        DashBody.Visibility = Visibility.Visible;
+        StyleGameTabs();
+        ApplyResponsiveLayout();
+    }
+
+    void StyleGameTabs()
+    {
+        bool games = GamesPage.Visibility == Visibility.Visible;
+        StyleTabButton(GamesTab, games);
+        StyleTabButton(AccountsTab, !games);
+    }
+
+    static void StyleTabButton(Button button, bool active)
+    {
+        button.Background = active ? TabActiveBg : null;
+        button.Foreground = active ? TabActiveFg : TabIdleFg;
+    }
+
+    void OnGameSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        _gamesQuery = GameSearchBox.Text ?? "";
+        ReloadGames();
+    }
+
+    void ReloadGames()
+    {
+        if (!_gameMode) return;
+
+        GamesGrid.Children.Clear();
+        GamesGrid.RowDefinitions.Clear();
+        _gameTiles.Clear();
+
+        var all = Vault.Games ?? new List<GameEntry>();        var query = (_gamesQuery ?? "").Trim();
+        var games = string.IsNullOrEmpty(query)
+            ? all
+            : all.Where(g =>
+                (g.Name ?? "").Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                (g.PlaceId ?? "").Contains(query, StringComparison.Ordinal)).ToList();
+
+        GamesEmptyText.Text = Strings.I[all.Count == 0 ? "dash.gamesEmpty" : "dash.gamesNotFound"];
+        GamesEmptyText.Visibility = games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GamesGrid.Visibility = games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (games.Count == 0) return;
+
+        int rows = (games.Count + 3) / 4;
+        for (int i = 0; i < rows; i++)
+            GamesGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (int i = 0; i < games.Count; i++)
+        {
+            var game = games[i];
+            var tile = BuildGameTile(game, Vault.AccountsForGame(game.PlaceId).Count);
+            Grid.SetRow(tile, i / 4);
+            Grid.SetColumn(tile, i % 4);
+            GamesGrid.Children.Add(tile);
+            _gameTiles.Add(tile);
+        }
+
+        FontScale.Apply(GamesGrid);
+        LayoutGameTiles();
+        RepairGamesArt(games);
+    }
+
+    /** One-shot background repair for slots whose artwork failed earlier. */
+    readonly HashSet<string> _artAttempted = new();
+    bool _artRepairing;
+
+    void RepairGamesArt(List<GameEntry> games)
+    {
+        if (_artRepairing) return;
+
+        var missing = games
+            .Where(g => !string.IsNullOrEmpty(g.PlaceId) && !_artAttempted.Contains(g.PlaceId))
+            .Where(g =>
+            {
+                var banner = GameCatalog.ArtPath(g.BannerFile);
+                var icon = GameCatalog.ArtPath(g.IconFile);
+                return (banner == null || !File.Exists(banner)) &&
+                       (icon == null || !File.Exists(icon));
+            })
+            .ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var game in missing) _artAttempted.Add(game.PlaceId);
+        _artRepairing = true;
+
+        _ = Task.Run(() =>
+        {
+            bool changed = false;
+            foreach (var game in missing)
+            {
+                try { if (GameCatalog.RefreshArt(game)) changed = true; }
+                catch (Exception ex) { CoreHost.Log("game art repair: " + ex.Message); }
+            }
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                _artRepairing = false;
+                if (!changed) return;
+                Vault.Save();
+                ReloadGames();
+            });
+        });
+    }
+
+    /** Portrait card: the height is twice the column width, four equal columns. */
+    void LayoutGameTiles()
+    {
+        if (_gameTiles.Count == 0) return;
+
+        // The ScrollViewer knows the usable width even when the inner grid is
+        // still being measured, so it is the more reliable source here.
+        double width = GamesScroll.ViewportWidth > 0 ? GamesScroll.ViewportWidth : GamesGrid.ActualWidth;
+        width -= GamesScroll.Padding.Left + GamesScroll.Padding.Right;
+        if (width <= 0) return;
+
+        double tileWidth = Math.Max(120, (width - 3 * 16) / 4);
+        double height = Math.Round(tileWidth);
+
+        foreach (var column in GamesGrid.ColumnDefinitions)
+            column.Width = new GridLength(tileWidth);
+
+        foreach (var tile in _gameTiles)
+        {
+            tile.Width = tileWidth;
+            tile.Height = height;
+        }
+    }
+
+    FrameworkElement BuildGameTile(GameEntry game, int accountCount)
+    {
+        var button = new Button
+        {
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(1),
+            BorderBrush = GameCardBorder,
+            CornerRadius = new CornerRadius(14),
+            Background = GameCardBg,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        button.Click += (_, _) => OpenGameDetail(game.PlaceId);
+        AutomationProperties.SetAutomationId(button, "GameTile_" + game.PlaceId);
+        ToolTipService.SetToolTip(button, game.Name);
+
+        var content = new Grid();
+
+        var art = GameCatalog.ArtPath(game.IconFile) ?? GameCatalog.ArtPath(game.BannerFile);
+        if (!string.IsNullOrEmpty(art) && File.Exists(art))
+        {
+            content.Children.Add(new Image
+            {
+                Source = new BitmapImage(new Uri(art)),
+                Stretch = Stretch.UniformToFill,
+            });
+        }
+        else
+        {
+            content.Children.Add(new FontIcon
+            {
+                Glyph = "\uE7FC",
+                FontSize = 42,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x55, 0x55, 0x55)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+
+        var gradient = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0.45),
+            EndPoint = new Point(0, 1),
+        };
+        gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0x00, 0, 0, 0), Offset = 0 });
+        gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0xF2, 0, 0, 0), Offset = 1 });
+        content.Children.Add(new Border { Background = gradient });
+
+        var info = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Padding = new Thickness(16, 0, 16, 16),
+            Spacing = 4,
+        };
+        info.Children.Add(new TextBlock
+        {
+            Text = game.Name,
+            Style = (Style)Application.Current.Resources["AppBody"],
+            FontSize = 17,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = TextBrush,
+        });
+        info.Children.Add(new TextBlock
+        {
+            Text = Strings.I.F("dash.gameAccountsCount", accountCount),
+            Style = (Style)Application.Current.Resources["AppCaption"],
+            FontSize = 12.5,
+            Foreground = MutedBrush,
+        });
+        content.Children.Add(info);
+
+        button.Content = content;
+        return button;
+    }
+
+    void OnAddGame(object sender, RoutedEventArgs e)
+    {
+        if (_dialogOpen) return;
+        _dialogOpen = true;
+
+        var window = new AddGameWindow();
+        _addGameWindow = window;
+        window.Closed += (_, _) =>
+        {
+            _addGameWindow = null;
+            _dialogOpen = false;
+            ReloadGames();
+        };
+        window.Activate();
+    }
+
+    void OpenGameDetail(string placeId)
+    {
+        var game = Vault.FindGame(placeId);
+        if (game == null)
+        {
+            CloseGameDetail();
+            return;
+        }
+
+        _openGameId = placeId;
+        GameDetailTitle.Text = game.Name;
+        GameDetailId.Text = Strings.I.F("dash.gameId", game.PlaceId);
+        GamePanelTitle.Text = game.Name;
+        GamePanelId.Text = Strings.I.F("dash.gameId", game.PlaceId);
+
+        var icon = GameCatalog.ArtPath(game.IconFile) ?? GameCatalog.ArtPath(game.BannerFile);
+        bool hasArt = !string.IsNullOrEmpty(icon) && File.Exists(icon);
+        GameIconImage.Source = hasArt ? new BitmapImage(new Uri(icon)) : null;
+        GameIconImage.Visibility = hasArt ? Visibility.Visible : Visibility.Collapsed;
+        GameIconPlaceholder.Visibility = hasArt ? Visibility.Collapsed : Visibility.Visible;
+
+        var accounts = Vault.AccountsForGame(placeId);
+        long selected = SelectedGameAccount(placeId, accounts);
+        GameAccountsTitle.Text = Strings.I["dash.gameAccounts"].ToUpperInvariant() +
+                                 $" ({accounts.Count})";
+        GameAccountsList.Children.Clear();
+        foreach (var account in accounts)
+            GameAccountsList.Children.Add(BuildGameAccountRow(account, selected, placeId, game));
+
+        GameAccountsEmpty.Visibility = accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GameConnectButton.IsEnabled = accounts.Count > 0;
+        GameConnectHint.Visibility = accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        GameDetailPage.Visibility = Visibility.Visible;
+        FontScale.Apply(GameDetailPage);
+        GameAccountsBar.Attach(GameAccountsScroll);
+    }
+
+    void CloseGameDetail()
+    {
+        _openGameId = null;
+        GameDetailPage.Visibility = Visibility.Collapsed;
+    }
+
+    void OnCloseGameDetail(object sender, RoutedEventArgs e) => CloseGameDetail();
+
+    long SelectedGameAccount(string placeId, List<AccountInfo> accounts)
+    {
+        if (_gameSelection.TryGetValue(placeId, out var selected) &&
+            accounts.Any(a => a.Id == selected))
+            return selected;
+
+        selected = accounts.FirstOrDefault()?.Id ?? 0;
+        _gameSelection[placeId] = selected;
+        return selected;
+    }
+
+    void SelectGameAccount(string placeId, long accountId)
+    {
+        _gameSelection[placeId] = accountId;
+        OpenGameDetail(placeId);
+    }
+
+    FrameworkElement BuildGameAccountRow(AccountInfo account, long selected, string placeId, GameEntry game)
+    {
+        bool active = account.Id == selected;
+        var accent = new SolidColorBrush(AccentColor);
+
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 10, 10, 10),
+            BorderThickness = new Thickness(1),
+            BorderBrush = active ? accent : SubtleBrush,
+            Background = new SolidColorBrush(active
+                ? Color.FromArgb(0x26, AccentColor.R, AccentColor.G, AccentColor.B)
+                : Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        border.Tapped += (_, _) => SelectGameAccount(placeId, account.Id);
+
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = account.Name,
+            Style = (Style)Application.Current.Resources["AppRowTitle"],
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = account.UserId > 0 ? "ID: " + account.UserId : "",
+            Style = (Style)Application.Current.Resources["AppCaption"],
+            Foreground = MutedBrush,
+        });
+        grid.Children.Add(text);
+
+        // The tag is what binds this account to the game slot.
+        var chip = new Border
+        {
+            CornerRadius = new CornerRadius(999),
+            Padding = new Thickness(8, 3, 10, 3),
+            Background = new SolidColorBrush(Color.FromArgb(0x24, AccentColor.R, AccentColor.G, AccentColor.B)),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var chipContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        chipContent.Children.Add(new FontIcon
+        {
+            Glyph = "\uE8EC",
+            FontSize = 10,
+            Foreground = accent,
+        });
+        chipContent.Children.Add(new TextBlock
+        {
+            Text = game.Name,
+            FontSize = 11,
+            Foreground = accent,
+            MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 180,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        chip.Child = chipContent;
+        Grid.SetColumn(chip, 1);
+        grid.Children.Add(chip);
+
+        var check = new FontIcon
+        {
+            Glyph = "\uE73E",
+            FontSize = 14,
+            Foreground = accent,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = active ? Visibility.Visible : Visibility.Collapsed,
+        };
+        Grid.SetColumn(check, 2);
+        grid.Children.Add(check);
+
+        var unbind = new Button
+        {
+            Style = (Style)Application.Current.Resources["AppOverlayButton"],
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTipService.SetToolTip(unbind, Strings.I["dash.gameUnbind"]);
+        unbind.Content = new FontIcon { Glyph = "\uE711", FontSize = 12 };
+        unbind.Click += (_, _) =>
+        {
+            Vault.UntagAccount(account.Id, placeId);
+            OpenGameDetail(placeId);
+            ReloadGames();
+        };
+        Grid.SetColumn(unbind, 3);
+        grid.Children.Add(unbind);
+
+        border.Child = grid;
+        return border;
+    }
+
+    void OnGameAddAccount(object sender, RoutedEventArgs e)
+    {
+        if (_openGameId == null) return;
+        var game = Vault.FindGame(_openGameId);
+        if (game == null) return;
+
+        var tagged = Vault.AccountsForGame(game.PlaceId).Select(a => a.Id).ToHashSet();
+        var available = Vault.All().Where(a => !tagged.Contains(a.Id)).ToList();
+
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.I["dash.gamePickerTitle"],
+            Style = (Style)Application.Current.Resources["AppPanelTitle"],
+            Margin = new Thickness(0, 0, 0, 6),
+        });
+
+        var list = new StackPanel { Spacing = 6 };
+        if (available.Count == 0)
+        {
+            list.Children.Add(new TextBlock
+            {
+                Text = Strings.I["dash.gameNoExisting"],
+                Style = (Style)Application.Current.Resources["AppMutedText"],
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 4),
+            });
+        }
+
+        foreach (var item in available)
+        {
+            var account = item;
+            var choose = new Button
+            {
+                Content = account.Name,
+                Style = (Style)Application.Current.Resources["AppSecondaryButton"],
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 0, 2),
+            };
+            choose.Click += (_, _) =>
+            {
+                CloseModal();
+                if (Vault.TagAccount(account.Id, game.PlaceId))
+                {
+                    Status(Strings.I.F("dash.gameTagged", account.Name), "success");
+                    OpenGameDetail(game.PlaceId);
+                    ReloadGames();
+                }
+            };
+            list.Children.Add(choose);
+        }
+
+        panel.Children.Add(new ScrollViewer
+        {
+            Content = list,
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        });
+
+        var addNew = new Button
+        {
+            Content = Strings.I["dash.gameNewAccount"],
+            Style = (Style)Application.Current.Resources["AppPrimaryButton"],
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        addNew.Click += async (_, _) =>
+        {
+            CloseModal();
+            var account = await AddAccountInteractiveAsync();
+            if (account == null) return;
+            Vault.TagAccount(account.Id, game.PlaceId);
+            Status(Strings.I.F("dash.gameTagged", account.Name), "success");
+            OpenGameDetail(game.PlaceId);
+            ReloadGames();
+        };
+        panel.Children.Add(addNew);
+
+        ShowModal(panel, 420);
+    }
+
+    async void OnGameConnect(object sender, RoutedEventArgs e)
+    {
+        var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+        if (game == null) return;
+
+        var accounts = Vault.AccountsForGame(game.PlaceId);
+        long selected = SelectedGameAccount(game.PlaceId, accounts);
+        var account = accounts.FirstOrDefault(a => a.Id == selected) ?? accounts.FirstOrDefault();
+        if (account == null)
+        {
+            Status(Strings.I["dash.gameNeedAccount"], "danger");
+            return;
+        }
+
+        try
+        {
+            Status(Strings.I.F("dash.enteringGame", account.Name, game.Name), "busy");
+            await Task.Run(() =>
+            {
+                var delay = Math.Clamp(Vault.Settings.JoinDelayMs, 0, 30000);
+                if (delay > 0) Thread.Sleep(delay);
+
+                Roblox.Launch(account, game.PlaceId, null, null, homeMode: false);
+                account.LastPlaceId = game.PlaceId;
+                account.LastJobId = null;
+                account.LastGameName = game.Name;
+                account.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                Roblox.RegisterLaunch(account);
+            });
+            Status(Strings.I.F("dash.launching", account.Name, game.Name), "success");
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            Status(Strings.I["dash.launchError"] + ex.Message, "danger");
+        }
+    }
+
+    async void OnRefreshGame(object sender, RoutedEventArgs e)
+    {
+        var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+        if (game == null) return;
+
+        GameRefreshButton.IsEnabled = false;
+        Status(Strings.I["dash.gameRefreshing"], "busy");
+        try
+        {
+            bool ok = await Task.Run(() => GameCatalog.Refresh(game));
+            if (ok)
+            {
+                Vault.Save();
+                OpenGameDetail(game.PlaceId);
+                ReloadGames();
+                Status(Strings.I["dash.gameRefreshed"], "success");
+            }
+            else
+            {
+                Status(Strings.I["dash.gameRefreshFailed"], "danger");
+            }
+        }
+        catch (Exception ex)
+        {
+            Status(Strings.I["dash.gameRefreshFailed"] + " " + ex.Message, "danger");
+        }
+        finally
+        {
+            GameRefreshButton.IsEnabled = true;
+        }
+    }
+
+    void OnRemoveGame(object sender, RoutedEventArgs e)
+    {
+        var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+        if (game == null) return;
+
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.I["dash.gameDeleteHeading"],
+            Style = (Style)Application.Current.Resources["AppPanelTitle"],
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.I.F("dash.gameDeleteBody", game.Name),
+            Style = (Style)Application.Current.Resources["AppMutedText"],
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var remove = new Button
+        {
+            Content = Strings.I["dash.gameRemove"],
+            Style = (Style)Application.Current.Resources["AppPrimaryButton"],
+            Padding = new Thickness(14, 8, 14, 8),
+        };
+        remove.Click += (_, _) =>
+        {
+            CloseModal();
+            string placeId = game.PlaceId;
+            Vault.RemoveGame(placeId);
+            CloseGameDetail();
+            ReloadGames();
+            Status(Strings.I["dash.gameRemoved"], "success");
+        };
+        var cancel = new Button
+        {
+            Content = Strings.I["common.cancel"],
+            Style = (Style)Application.Current.Resources["AppSecondaryButton"],
+            Padding = new Thickness(14, 8, 14, 8),
+        };
+        cancel.Click += (_, _) => CloseModal();
+        buttons.Children.Add(remove);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+
+        ShowModal(panel, 380);
+    }
+
+    /** The ordinary add-account window, awaiting the account it creates. */
+    async Task<AccountInfo> AddAccountInteractiveAsync()
+    {
+        if (_dialogOpen) return null;
+        _dialogOpen = true;
+
+        var completion = new TaskCompletionSource<AccountInfo>();
+        var dialog = new AddAccountWindow();
+        _addWindow = dialog;
+        bool handled = false;
+
+        dialog.BrowserRequested = async () =>
+        {
+            handled = true;
+            dialog.Close();
+            try { completion.TrySetResult(await AddViaBrowser()); }
+            catch { completion.TrySetResult(null); }
+        };
+        dialog.CookieRequested = async value =>
+        {
+            handled = true;
+            dialog.Close();
+            try { completion.TrySetResult(await AddByCookie(value)); }
+            catch { completion.TrySetResult(null); }
+        };
+        dialog.Closed += (_, _) =>
+        {
+            _addWindow = null;
+            _dialogOpen = false;
+            if (!handled) completion.TrySetResult(null);
+        };
+        dialog.Activate();
+
+        return await completion.Task;
+    }
+
     void OnLogout(object sender, RoutedEventArgs e) => LogoutRequested?.Invoke();
 
     static void Status(string text, string kind) => CoreHost.PushStatus(text, kind);

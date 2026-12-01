@@ -1,0 +1,32 @@
+<Window
+    x:Class="RoManager.App.AddGameWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Add game">
+
+    <Grid Background="{StaticResource AppBg}" Padding="22,20,22,18">
+        <StackPanel VerticalAlignment="Center" Spacing="10">
+            <TextBlock x:Name="IdLabel" Style="{StaticResource AppRowTitle}" />
+            <TextBox x:Name="IdBox" Style="{StaticResource AppTextBox}" Height="42"
+                     TextChanged="OnIdChanged" />
+            <TextBlock x:Name="HintText" Style="{StaticResource AppRowHint}" TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                <Button x:Name="AddButton" Style="{StaticResource AppPrimaryButton}"
+                        Height="42" Padding="18,0" Click="OnAdd">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock x:Name="AddText" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="CancelButton" Style="{StaticResource AppGhostButton}"
+                        Height="42" Padding="16,0" Click="OnCancel" />
+            </StackPanel>
+
+            <ProgressRing x:Name="BusyRing" Width="18" Height="18" IsActive="False"
+                          HorizontalAlignment="Left" Margin="2,4,0,0" />
+            <TextBlock x:Name="StatusText" Style="{StaticResource AppCaption}"
+                       TextWrapping="Wrap" Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</Window>

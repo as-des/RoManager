@@ -3,18 +3,20 @@ using System.Text.Json;
 namespace RoManager.Core;
 
 /**
- * Dashboard table preferences: which optional columns are visible.
+ * Dashboard table preferences and the games mode switch.
  *
- * Stored unencrypted in dashboard.json next to the exe, like shader.json,
- * so the table looks the same on every launch and before the vault is unlocked.
+ * Stored unencrypted in dashboard.json next to the exe, like shader.json, so
+ * the table looks the same on every launch and before the vault is unlocked.
  */
 public static class DashboardPrefs
 {
     public static bool ShowStatus { get; private set; } = true;
     public static bool ShowLast { get; private set; } = true;
     public static bool ShowData { get; private set; } = true;
+    /** Shows the Games tab on the dashboard. */
+    public static bool GameMode { get; private set; }
 
-    /** Raised after the visible columns changed. */
+    /** Raised after the visible columns or the games mode changed. */
     public static event Action Changed;
 
     static string FilePath => Path.Combine(AppContext.BaseDirectory, "dashboard.json");
@@ -35,21 +37,26 @@ public static class DashboardPrefs
             if (root.TryGetProperty("showData", out var data) &&
                 (data.ValueKind == JsonValueKind.True || data.ValueKind == JsonValueKind.False))
                 ShowData = data.GetBoolean();
+            if (root.TryGetProperty("gameMode", out var games) &&
+                (games.ValueKind == JsonValueKind.True || games.ValueKind == JsonValueKind.False))
+                GameMode = games.GetBoolean();
         }
         catch { /* corrupted file: use defaults */ }
     }
 
-    public static void Save(bool showStatus, bool showLast, bool showData)
+    public static void Save(bool showStatus, bool showLast, bool showData, bool gameMode)
     {
         ShowStatus = showStatus;
         ShowLast = showLast;
         ShowData = showData;
+        GameMode = gameMode;
         try
         {
             File.WriteAllText(FilePath,
                 "{\"showStatus\":" + (showStatus ? "true" : "false") +
                 ",\"showLast\":" + (showLast ? "true" : "false") +
-                ",\"showData\":" + (showData ? "true" : "false") + "}");
+                ",\"showData\":" + (showData ? "true" : "false") +
+                ",\"gameMode\":" + (gameMode ? "true" : "false") + "}");
         }
         catch { }
         Changed?.Invoke();
