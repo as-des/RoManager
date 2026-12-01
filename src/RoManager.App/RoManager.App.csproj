@@ -44,6 +44,8 @@
     <Page Include="SettingsWindow.xaml" />
     <Page Include="AddAccountWindow.xaml" />
     <Page Include="AddGameWindow.xaml" />
+    <Page Include="AddGameAccountsWindow.xaml" />
+    <Page Include="ConfirmWindow.xaml" />
     <Page Include="BrowserLoginWindow.xaml" />
     <Page Include="DeleteAccountWindow.xaml" />
     <Page Include="Views\LandingView.xaml" />

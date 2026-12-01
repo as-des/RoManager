@@ -261,9 +261,12 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Grid Margin="0,0,0,16">
+            <Grid x:Name="GamesHeader" Margin="0,0,0,16" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid>
@@ -275,8 +278,20 @@
                               HorizontalAlignment="Left" VerticalAlignment="Center"
                               IsHitTestVisible="False" />
                 </Grid>
-                <Button x:Name="AddGameButton" Grid.Column="1" Style="{StaticResource AppPrimaryButton}"
-                        Height="40" Padding="16,0" Margin="12,0,0,0" Click="OnAddGame">
+                <TextBlock x:Name="GameSelectionText" Grid.Column="1"
+                           Style="{StaticResource AppCaption}" VerticalAlignment="Center"
+                           Margin="4,0" Visibility="Collapsed" />
+                <Button x:Name="SelectGamesButton" Grid.Column="2" Style="{StaticResource AppIconButton}"
+                        Click="OnToggleGameSelection">
+                    <FontIcon Glyph="&#xE8B3;" FontSize="17" />
+                </Button>
+                <Button x:Name="DeleteSelectedGamesButton" Grid.Column="3"
+                        Style="{StaticResource AppDangerIconButton}"
+                        Visibility="Collapsed" Click="OnDeleteSelectedGames">
+                    <FontIcon Glyph="&#xE74D;" FontSize="17" />
+                </Button>
+                <Button x:Name="AddGameButton" Grid.Column="4" Style="{StaticResource AppPrimaryButton}"
+                        Height="40" Padding="16,0" Click="OnAddGame">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE710;" FontSize="15" />
                         <TextBlock x:Name="AddGameText" VerticalAlignment="Center" />
@@ -284,7 +299,7 @@
                 </Button>
             </Grid>
 
-            <Grid Grid.Row="1">
+            <Grid x:Name="GamesContent" Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="8" />
@@ -308,9 +323,8 @@
                            Visibility="Collapsed" />
             </Grid>
 
-            <!-- Slot detail: bound accounts on the left, game actions on the right -->
-            <Grid x:Name="GameDetailPage" Grid.RowSpan="2" Background="{StaticResource AppBg}"
-                  Visibility="Collapsed">
+            <!-- Slot detail: the main account table clone with a game-tag column -->
+            <Grid x:Name="GameDetailPage" Grid.RowSpan="2" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -333,99 +347,189 @@
                         <ColumnDefinition Width="360" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Accounts bound to this game -->
-                    <Grid Grid.Column="0" RowSpacing="10">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="GameAccountsTitle" Style="{StaticResource AppSectionTitle}"
-                                   VerticalAlignment="Center" />
-                        <Grid Grid.Row="1">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                            </Grid.ColumnDefinitions>
-                            <ScrollViewer x:Name="GameAccountsScroll" Grid.Column="0"
-                                          VerticalScrollBarVisibility="Hidden"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          HorizontalScrollMode="Disabled" Padding="0,0,8,0">
-                                <StackPanel x:Name="GameAccountsList" Spacing="6" />
-                            </ScrollViewer>
-                            <controls:ThinScrollBar x:Name="GameAccountsBar" Grid.Column="1" />
-                            <TextBlock x:Name="GameAccountsEmpty" Style="{StaticResource AppMutedText}"
-                                       TextWrapping="Wrap" Margin="12,18,12,12" Visibility="Collapsed" />
-                        </Grid>
-                    </Grid>
+                    <!-- The main dashboard table, plus the game-tag column -->
+                    <controls:GlassSurface Grid.Column="0" Style="{StaticResource AppGlassPanel}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
 
-                    <!-- Game information and actions -->
-                    <Border Grid.Column="1" Background="{StaticResource AppCardSolid}"
-                            BorderBrush="{StaticResource AppBorder}" BorderThickness="1"
-                            CornerRadius="16" Padding="18" VerticalAlignment="Top">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="12" Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Width="64" Height="64" CornerRadius="14" Background="#14161B"
-                                        BorderBrush="#22FFFFFF" BorderThickness="1">
-                                    <Grid>
-                                        <Image x:Name="GameIconImage" Stretch="UniformToFill" />
-                                        <FontIcon x:Name="GameIconPlaceholder" Glyph="&#xE7FC;" FontSize="24"
-                                                  Foreground="{StaticResource AppMuted2}"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Name="GamePanelTitle" Style="{StaticResource AppRowTitle}"
-                                               TextWrapping="Wrap" MaxLines="2"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="GamePanelId" Style="{StaticResource AppCaption}" />
-                                </StackPanel>
+                            <Grid Margin="0,0,16,10">
+                                <TextBox x:Name="GameAccountSearchBox" Style="{StaticResource AppTextBox}"
+                                         Height="36" Padding="34,6,10,6" FontSize="13"
+                                         TextAlignment="Left" HorizontalContentAlignment="Left"
+                                         TextChanged="OnGameAccountSearchChanged" />
+                                <FontIcon Glyph="&#xE721;" FontSize="14" Margin="12,0,0,0"
+                                          Foreground="{StaticResource AppMuted2}"
+                                          HorizontalAlignment="Left" VerticalAlignment="Center"
+                                          IsHitTestVisible="False" />
                             </Grid>
 
-                            <Button x:Name="GameAddAccountButton" Style="{StaticResource AppPrimaryButton}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Padding="14,10" Click="OnGameAddAccount">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE710;" FontSize="14" />
-                                    <TextBlock x:Name="GameAddAccountText" />
-                                </StackPanel>
-                            </Button>
+                            <Grid Grid.Row="1" Margin="0,0,16,0" Padding="12,0,10,0"
+                                  BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="34*" />
+                                    <ColumnDefinition x:Name="GameColStatusWidth" Width="16*" />
+                                    <ColumnDefinition x:Name="GameColLastWidth" Width="25*" />
+                                    <ColumnDefinition x:Name="GameColDataWidth" Width="25*" />
+                                    <ColumnDefinition Width="16*" />
+                                    <ColumnDefinition Width="34" />
+                                </Grid.ColumnDefinitions>
 
-                            <Button x:Name="GameRefreshButton" Style="{StaticResource AppSecondaryButton}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Padding="14,10" Click="OnRefreshGame">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                                    <TextBlock x:Name="GameRefreshText" />
-                                </StackPanel>
-                            </Button>
+                                <Border x:Name="GameHeaderCheck" Width="16" Height="16" CornerRadius="4"
+                                        BorderThickness="1.5" BorderBrush="{StaticResource AppMuted}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="0,0,0,12" Background="Transparent"
+                                        Tapped="OnToggleGameAll" />
 
-                            <Button x:Name="GameRemoveButton" Style="{StaticResource AppDangerButton}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Padding="14,10" Click="OnRemoveGame">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                    <TextBlock x:Name="GameRemoveText" />
-                                </StackPanel>
-                            </Button>
+                                <Border Grid.Column="1" Background="Transparent" Padding="0,0,10,12"
+                                        Tapped="OnGameSortName">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock x:Name="GameColAccount" Style="{StaticResource AppCaption}" />
+                                        <FontIcon x:Name="GameSortNameIcon" Glyph="&#xE70E;" FontSize="9"
+                                                  Visibility="Collapsed" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource AppMuted2}" />
+                                    </StackPanel>
+                                </Border>
 
-                            <Border Height="1" Background="{StaticResource AppDivider}" Margin="0,6" />
+                                <Border x:Name="GameHeaderStatus" Grid.Column="2" Background="Transparent"
+                                        Padding="0,0,10,12" Tapped="OnGameSortStatus">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock x:Name="GameColStatus" Style="{StaticResource AppCaption}" />
+                                        <FontIcon x:Name="GameSortStatusIcon" Glyph="&#xE70E;" FontSize="9"
+                                                  Visibility="Collapsed" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource AppMuted2}" />
+                                    </StackPanel>
+                                </Border>
 
-                            <Button x:Name="GameConnectButton" Style="{StaticResource AppPrimaryButton}"
-                                    Height="44" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center" Click="OnGameConnect">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE768;" FontSize="15" />
-                                    <TextBlock x:Name="GameConnectText" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <TextBlock x:Name="GameConnectHint" Style="{StaticResource AppRowHint}"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
+                                <Border x:Name="GameHeaderLast" Grid.Column="3" Background="Transparent"
+                                        Padding="0,0,10,12" Tapped="OnGameSortLast">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock x:Name="GameColLast" Style="{StaticResource AppCaption}" />
+                                        <FontIcon x:Name="GameSortLastIcon" Glyph="&#xE70E;" FontSize="9"
+                                                  Visibility="Collapsed" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource AppMuted2}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="GameHeaderData" Grid.Column="4" Background="Transparent"
+                                        Padding="0,0,10,12" Tapped="OnGameSortData">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock x:Name="GameColData" Style="{StaticResource AppCaption}" />
+                                        <FontIcon x:Name="GameSortDataIcon" Glyph="&#xE70E;" FontSize="9"
+                                                  Visibility="Collapsed" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource AppMuted2}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock x:Name="GameColTag" Grid.Column="5" Style="{StaticResource AppCaption}"
+                                           VerticalAlignment="Top" Padding="0,0,10,12"
+                                           TextTrimming="CharacterEllipsis" />
+
+                                <FontIcon Grid.Column="6" Glyph="&#xE734;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="0,0,0,12" />
+                            </Grid>
+
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                </Grid.ColumnDefinitions>
+                                <ScrollViewer x:Name="GameTableScroll" Grid.Column="0"
+                                              VerticalScrollBarVisibility="Hidden"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              HorizontalScrollMode="Disabled" Padding="0,0,8,0">
+                                    <StackPanel x:Name="GameAccountList" />
+                                </ScrollViewer>
+                                <controls:ThinScrollBar x:Name="GameTableBar" Grid.Column="1" />
+                                <TextBlock x:Name="GameAccountsEmpty" Style="{StaticResource AppMutedText}"
+                                           TextWrapping="Wrap" Margin="12,18,12,12"
+                                           Visibility="Collapsed" />
+                            </Grid>
+                        </Grid>
+                    </controls:GlassSurface>
+
+                    <!-- Game info, actions and connect, like the dashboard sidebar -->
+                    <StackPanel Grid.Column="1" Spacing="16">
+                        <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
+                            <StackPanel>
+                                <Grid ColumnSpacing="12" Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="52" Height="52" CornerRadius="12" Background="#14161B"
+                                            BorderBrush="#22FFFFFF" BorderThickness="1"
+                                            VerticalAlignment="Top">
+                                        <Grid>
+                                            <Image x:Name="GameIconImage" Stretch="UniformToFill" />
+                                            <FontIcon x:Name="GameIconPlaceholder" Glyph="&#xE7FC;" FontSize="22"
+                                                      Foreground="{StaticResource AppMuted2}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <TextBlock x:Name="GamePanelTitle" Style="{StaticResource AppRowTitle}"
+                                                   FontSize="15" TextWrapping="Wrap" MaxLines="2"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="GamePanelId" Style="{StaticResource AppCaption}" />
+                                        <TextBlock x:Name="GamePanelCount" Style="{StaticResource AppCaption}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{StaticResource AppDivider}" Margin="0,0,0,12" />
+
+                                <TextBlock x:Name="GameActionsTitle" Style="{StaticResource AppPanelTitle}" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Button x:Name="GameAddAccountButton" Style="{StaticResource AppPrimaryButton}"
+                                            Height="44" Padding="14,0" Click="OnGameAddAccount">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE710;" FontSize="15" />
+                                            <TextBlock x:Name="GameAddAccountText" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="GameRefreshButton" Grid.Column="1"
+                                            Style="{StaticResource AppIconButton}" Click="OnRefreshGame">
+                                        <FontIcon Glyph="&#xE72C;" FontSize="18" />
+                                    </Button>
+
+                                    <Button x:Name="GameUnbindButton" Grid.Column="2"
+                                            Style="{StaticResource AppDangerIconButton}"
+                                            Click="OnUnbindGameAccounts">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="17" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </controls:GlassSurface>
+
+                        <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
+                            <StackPanel>
+                                <TextBlock x:Name="GameConnectTitle" Style="{StaticResource AppPanelTitle}" />
+                                <TextBlock x:Name="GameConnectHint" Style="{StaticResource AppRowHint}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12" />
+                                <Button x:Name="GameConnectButton" Style="{StaticResource AppPrimaryButton}"
+                                        Height="44" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center" Click="OnGameConnect">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE768;" FontSize="15" />
+                                        <TextBlock x:Name="GameConnectText" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </controls:GlassSurface>
+                    </StackPanel>
                 </Grid>
             </Grid>
         </Grid>
