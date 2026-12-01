@@ -44,8 +44,10 @@
   automatically.
 - Every game gets a short 4-character tag and its own colour; tags appear on the
   shelf and in the account list.
-- The account list shows up to three tags and hides the rest behind "..." — hover
-  to see every game.
+- The account list shows a compact counter of bound games; hover it to see every
+  tag.
+- Filter the account list by one or more games with the tag filter next to the
+  search box.
 - Each game page mirrors the main list: same columns, sorting, favourites and
   bulk actions.
 

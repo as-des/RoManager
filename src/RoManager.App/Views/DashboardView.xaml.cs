@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -55,6 +56,9 @@ public sealed partial class DashboardView : UserControl
     string _query = "";
     string _sortColumn = "";
     bool _sortDesc;
+    /** Place ids selected in the tag filter; empty means no filter. */
+    readonly HashSet<string> _tagFilter = new();
+    Button _tagFilterClearButton;
 
     public event Action LogoutRequested;
     public event Action SettingsRequested;
@@ -152,6 +156,7 @@ public sealed partial class DashboardView : UserControl
         ToolTipService.SetToolTip(DeleteSelectedGamesButton, s["dash.gamesDelete"]);
         ToolTipService.SetToolTip(GameRefreshButton, s["dash.gameRefresh"]);
         ToolTipService.SetToolTip(GameUnbindButton, s["dash.gameUnbind"]);
+        ToolTipService.SetToolTip(TagFilterButton, s["dash.tagFilter"]);
 
         GamesTab.Content = s["dash.tabGames"];
         AccountsTab.Content = s["dash.tabAccounts"];
@@ -199,7 +204,7 @@ public sealed partial class DashboardView : UserControl
         ApplyColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, 16);
         ApplyColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, 25);
         ApplyColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, 25);
-        ApplyColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, 30);
+        ApplyColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, 10);
 
         // A hidden column cannot stay the active sort: fall back to the name.
         if (!DashboardPrefs.ShowStatus && _sortColumn == "status") _sortColumn = "name";
@@ -236,10 +241,14 @@ public sealed partial class DashboardView : UserControl
         }
 
         AccountList.Children.Clear();
-        AccountsTitle.Text = $"{Strings.I["dash.accounts"]} ({accounts.Count})";
 
         _view.Clear();
         _view.AddRange(BuildView(accounts));
+
+        AccountsTitle.Text = _tagFilter.Count > 0
+            ? $"{Strings.I["dash.accounts"]} ({_view.Count}/{accounts.Count})"
+            : $"{Strings.I["dash.accounts"]} ({accounts.Count})";
+        UpdateTagFilterButton();
 
         if (_view.Count == 0)
         {
@@ -270,6 +279,9 @@ public sealed partial class DashboardView : UserControl
         if (!string.IsNullOrEmpty(query))
             all = all.Where(a =>
                 (a.Name ?? "").Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+
+        if (_tagFilter.Count > 0)
+            all = all.Where(a => (a.GameTags ?? new List<string>()).Any(_tagFilter.Contains)).ToList();
 
         result.AddRange(ApplySort(all.Where(a => a.Favorite)));
         result.AddRange(ApplySort(all.Where(a => !a.Favorite)));
@@ -311,6 +323,136 @@ public sealed partial class DashboardView : UserControl
     {
         _query = SearchBox.Text ?? "";
         Reload();
+    }
+
+    /* ---------- tag filter ---------- */
+
+    void OnOpenTagFilter(object sender, RoutedEventArgs e)
+    {
+        var games = (Vault.Games ?? new List<GameEntry>())
+            .OrderBy(g => g.Name ?? "", StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var panel = new StackPanel { Width = 250, Spacing = 2 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.I["dash.tagFilter"],
+            Style = (Style)Application.Current.Resources["AppCaption"],
+            Margin = new Thickness(2, 0, 0, 6),
+        });
+
+        if (games.Count == 0)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = Strings.I["dash.tagFilterEmpty"],
+                Foreground = MutedBrush,
+                FontSize = 12.5,
+                Margin = new Thickness(2, 4, 0, 4),
+            });
+        }
+
+        foreach (var game in games)
+        {
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            row.Children.Add(new Border
+            {
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(3),
+                Background = new SolidColorBrush(TagBadge.ParseColor(game.DisplayColor)),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = game.DisplayTag,
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = game.Name,
+                FontSize = 12,
+                Foreground = MutedBrush,
+                MaxWidth = 130,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            var check = new CheckBox
+            {
+                Content = row,
+                MinWidth = 0,
+                IsChecked = _tagFilter.Contains(game.PlaceId),
+            };
+            string placeId = game.PlaceId;
+            check.Checked += (_, _) => SetTagFilter(placeId, true);
+            check.Unchecked += (_, _) => SetTagFilter(placeId, false);
+            panel.Children.Add(check);
+        }
+
+        panel.Children.Add(new Border { Height = 6 });
+        var clear = new Button
+        {
+            Content = Strings.I["dash.tagFilterClear"],
+            Style = (Style)Application.Current.Resources["AppSecondaryButton"],
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsEnabled = _tagFilter.Count > 0,
+        };
+        _tagFilterClearButton = clear;
+        panel.Children.Add(clear);
+
+        var flyout = new Flyout
+        {
+            Content = panel,
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+        };
+        clear.Click += (_, _) =>
+        {
+            _tagFilter.Clear();
+            UpdateTagFilterButton();
+            Reload();
+            flyout.Hide();
+        };
+        flyout.ShowAt(TagFilterButton);
+    }
+
+    void SetTagFilter(string placeId, bool selected)
+    {
+        if (selected) _tagFilter.Add(placeId);
+        else _tagFilter.Remove(placeId);
+        if (_tagFilterClearButton != null)
+            _tagFilterClearButton.IsEnabled = _tagFilter.Count > 0;
+        UpdateTagFilterButton();
+        Reload();
+    }
+
+    /** Active filter gets the accent tint, so it is obvious why the list is shorter. */
+    void UpdateTagFilterButton()
+    {
+        if (TagFilterButton == null) return;
+        bool active = DashboardPrefs.GameMode && _tagFilter.Count > 0;
+        if (active)
+        {
+            var accent = AccentColor;
+            TagFilterButton.Background = new SolidColorBrush(
+                Color.FromArgb(0x33, accent.R, accent.G, accent.B));
+            TagFilterButton.BorderBrush = new SolidColorBrush(
+                Color.FromArgb(0x99, accent.R, accent.G, accent.B));
+            TagFilterButton.Foreground = new SolidColorBrush(Colors.White);
+        }
+        else
+        {
+            TagFilterButton.ClearValue(Control.BackgroundProperty);
+            TagFilterButton.ClearValue(Control.BorderBrushProperty);
+            TagFilterButton.ClearValue(Control.ForegroundProperty);
+        }
     }
 
     void OnSortName(object sender, TappedRoutedEventArgs e) { e.Handled = true; SetSort("name"); }
@@ -355,9 +497,8 @@ public sealed partial class DashboardView : UserControl
     static FrameworkElement BuildSpacer() => new Border { Height = 8 };
 
     /**
-     * Tag column of the main accounts table. Only shown in games mode. Up to
-     * three badges fit; beyond that the first two stay visible and the rest
-     * collapse into a hoverable "show" badge with a tag grid tooltip.
+     * Tag column of the main accounts table. Only shown in games mode: one
+     * compact counter badge whose tooltip opens the grid of bound games.
      */
     FrameworkElement BuildAccountTags(AccountInfo account)
     {
@@ -389,17 +530,7 @@ public sealed partial class DashboardView : UserControl
             return panel;
         }
 
-        if (games.Count <= 3)
-        {
-            foreach (var game in games) panel.Children.Add(TagBadge.Create(game));
-        }
-        else
-        {
-            panel.Children.Add(TagBadge.Create(games[0]));
-            panel.Children.Add(TagBadge.Create(games[1]));
-            panel.Children.Add(TagBadge.Show(games));
-        }
-
+        panel.Children.Add(TagBadge.Count(games));
         return panel;
     }
 
@@ -424,7 +555,7 @@ public sealed partial class DashboardView : UserControl
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.GameMode ? new GridLength(30, GridUnitType.Star) : new GridLength(0),
+            Width = DashboardPrefs.GameMode ? new GridLength(10, GridUnitType.Star) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
 
@@ -1220,10 +1351,13 @@ public sealed partial class DashboardView : UserControl
         bool wasEnabled = _gameMode;
         _gameMode = enabled;
         DashTabs.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        TagFilterButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         ApplyColumnVisibility();
 
         if (!enabled)
         {
+            _tagFilter.Clear();
+            UpdateTagFilterButton();
             ExitGameSelection();
             CloseGameDetail();
             GamesPage.Visibility = Visibility.Collapsed;

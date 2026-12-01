@@ -62,27 +62,45 @@ static class TagBadge
         return badge;
     }
 
-    /** Neutral "show" badge: hovering it opens a grid with every bound game. */
-    public static Border Show(IReadOnlyList<GameEntry> games)
+    /** Neutral counter badge: shows how many games the account is bound to. */
+    public static Border Count(IReadOnlyList<GameEntry> games)
     {
+        var foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xC8, 0xC8, 0xC8));
+        var content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 3,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        content.Children.Add(new FontIcon
+        {
+            Glyph = "\uE8EC",
+            FontSize = 9,
+            Foreground = foreground,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = games.Count.ToString(),
+            FontSize = 9,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = foreground,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
         var badge = new Border
         {
             Height = 19,
-            Padding = new Thickness(5, 0, 5, 0),
+            MinWidth = 28,
+            Padding = new Thickness(5, 0, 6, 0),
             CornerRadius = new CornerRadius(5),
             Background = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = Strings.I["dash.tagsShow"],
-                FontSize = 9,
-                FontWeight = FontWeights.SemiBold,
-                CharacterSpacing = 20,
-                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xC8, 0xC8, 0xC8)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = content,
         };
+
         var tip = new ToolTip
         {
             Content = BuildTagGrid(games),
