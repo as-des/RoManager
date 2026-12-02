@@ -419,3 +419,14 @@ ef05c60b7a7523fef32523c4905d1a7d54155b4803dda84ffe6c11da085aa159  AccountData.js
 - [x] Detailed logging moved to General → Dev-tools; RU/EN strings added for the font slider, its hint and the Dev-tools heading.
 - [x] Added the 0.05 changelog entry, English release notes `.github/releases/v0.05.md` and version bump (`AppInfo.Version`, csproj `<Version>`); README, README.ru and SECURITY updated.
 - [x] Debug build passes with 0 warnings and 0 errors; Settings verified at 130–140% font scale.
+
+## 2026-12-02 — games mode and the tag filter
+
+- [x] Games mode: a shelf of game cards with artwork, bound accounts and quick launch; games are added by place ID or link and cached locally.
+- [x] Every game gets a four-character tag with a stable colour, shown on the shelf and in the account list.
+- [x] The account list shows a compact counter of bound games with a tag tooltip and a multi-select filter, opened as an acrylic flyout under the Filter button.
+- [x] Game pages mirror the main account list: same columns, sorting, favourites and bulk actions.
+- [x] Dialogs size themselves to their content; Settings regrouped (Miscellaneous, General, no Developer tab).
+- [x] Changelog and `.github/releases/v0.05.md` rewritten for games mode; heading string shortened to «Фильтр» / "Filter".
+- [x] Debug build passes with 0 warnings and 0 errors.
+- [x] Published release v0.05: archive `RoManager-win-x64-v0.05.zip` (67.6 MB) and `sha256sums.txt`; `v0.04`, `v0.03` and `v0.02` remain available.
