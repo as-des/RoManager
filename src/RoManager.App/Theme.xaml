@@ -232,10 +232,9 @@
         </Setter>
     </Style>
 
-    <!-- Tag filter card: the app's card tint with a light blur, so it reads
-         like the panels behind it and stays legible over the account table. -->
-    <AcrylicBrush x:Key="AppFlyoutCard" TintColor="#12141C" TintOpacity="0.8"
-                  TintLuminosityOpacity="0.25" FallbackColor="#F212141C" />
+    <!-- Tag filter card: dark panel that stays legible over both the table
+         and the action area it overlaps. -->
+    <SolidColorBrush x:Key="AppFlyoutCard" Color="#FF12141C" />
 
     <!-- ========== Buttons ========== -->
     <Style x:Key="AppPrimaryButton" TargetType="Button">
