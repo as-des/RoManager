@@ -263,7 +263,7 @@ public sealed class Strings
         ["dash.gameTaggedMany"] = ("Привязано аккаунтов: {0}", "Accounts bound: {0}"),
         ["dash.gameTagColumn"] = ("Игра", "Game"),
         ["dash.tagsColumn"] = ("Теги", "Tags"),
-        ["dash.tagFilter"] = ("Фильтр по тегам", "Filter by tags"),
+        ["dash.tagFilter"] = ("Фильтр", "Filter"),
         ["dash.tagFilterClear"] = ("Сбросить фильтр", "Clear filter"),
         ["dash.tagFilterEmpty"] = ("Пока нет игр с тегами", "No tagged games yet"),
         ["dash.gameAccountsSearch"] = ("Поиск по аккаунтам", "Search accounts"),

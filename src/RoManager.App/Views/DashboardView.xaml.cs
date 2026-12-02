@@ -431,61 +431,23 @@ public sealed partial class DashboardView : UserControl
         _tagFilterClearButton = clear;
         root.Children.Add(clear);
 
-        var panelBrush = (Brush)Application.Current.Resources["AppFlyoutCard"];
-        var borderBrush = (Brush)Application.Current.Resources["AppBorder"];
-
-        // The filter button itself unfolds into the panel: a single plain
-        // rectangle that grows to the right and down, while the button stays
-        // pinned in its top-left corner and keeps toggling the panel.
-        var body = new Grid();
-        root.Margin = new Thickness(12, 48, 12, 12);
-        body.Children.Add(root);
-
-        var trigger = new Button
-        {
-            Style = (Style)Application.Current.Resources["AppOverlayButton"],
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Content = new FontIcon { Glyph = "\uE8EC", FontSize = 15 },
-        };
-        trigger.Click += (_, _) => CloseTagFilter();
-        body.Children.Add(trigger);
-
-        // Measure the content once, so the growth has a real target size.
-        // Margins are part of DesiredSize, so subtract them from the height.
-        root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double contentHeight = root.DesiredSize.Height
-            - root.Margin.Top - root.Margin.Bottom;
-        double openWidth = root.DesiredSize.Width + 2;
-        double openHeight = 36 + 12 + contentHeight + 12 + 2;
-
-        // One card, closed down to the exact size of the trigger button.
+        var cardBrush = (Brush)Application.Current.Resources["AppFlyoutCard"];
         var card = new Border
         {
-            Background = panelBrush,
-            BorderBrush = borderBrush,
+            Background = cardBrush,
+            BorderBrush = (Brush)Application.Current.Resources["AppBorder"],
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(0),
-            Width = 36,
-            Height = 36,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = body,
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12),
+            Child = root,
         };
-        // Clip to the current size: the content unfolds with the card
-        // instead of spilling out of the small starting rectangle.
-        card.SizeChanged += (_, e) =>
-            card.Clip = new RectangleGeometry
-            {
-                Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height),
-            };
 
         var shell = new Grid();
         shell.Children.Add(card);
 
-        // The closed card sits exactly on the trigger button.
+        // The card opens right under the button, as a normal flyout.
         var anchor = TagFilterButton.TransformToVisual(null)
-            .TransformPoint(new Point(0, 0));
+            .TransformPoint(new Point(0, TagFilterButton.ActualHeight + 6));
         var popup = new Popup
         {
             Child = shell,
@@ -506,39 +468,41 @@ public sealed partial class DashboardView : UserControl
 
         popup.Closed += (_, _) =>
         {
-            if (_tagFilterPopup == popup) _tagFilterPopup = null;
+                if (_tagFilterPopup == popup) _tagFilterPopup = null;
             _tagFilterClosedAt = Environment.TickCount64;
         };
 
-        // Content waits for the card to open, then fades in from the top.
-        root.Opacity = 0;
+        // Gentle drop-down: the card grows from its top-left corner and
+        // fades in, in the same rhythm as the rest of the app.
+        var scale = new ScaleTransform { ScaleX = 0.92, ScaleY = 0.92 };
         var shift = new TranslateTransform { Y = -8 };
-        root.RenderTransform = shift;
-
+        var transform = new TransformGroup();
+        transform.Children.Add(scale);
+        transform.Children.Add(shift);
+        card.RenderTransformOrigin = new Point(0, 0);
+        card.RenderTransform = transform;
+        card.Opacity = 0;
         popup.Opened += (_, _) =>
         {
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             var story = new Storyboard();
             void Animate(DependencyObject target, string property,
-                double to, int ms, int begin = 0)
+                double to, int ms)
             {
                 var animation = new DoubleAnimation
                 {
                     To = to,
                     Duration = TimeSpan.FromMilliseconds(ms),
-                    BeginTime = TimeSpan.FromMilliseconds(begin),
                     EasingFunction = ease,
-                    // Width and Height drive layout, so they need this.
-                    EnableDependentAnimation = true,
                 };
                 Storyboard.SetTarget(animation, target);
                 Storyboard.SetTargetProperty(animation, property);
                 story.Children.Add(animation);
             }
-            Animate(card, "Width", openWidth, 340);
-            Animate(card, "Height", openHeight, 340);
-            Animate(root, "Opacity", 1, 190, 110);
-            Animate(shift, "Y", 0, 220, 100);
+            Animate(scale, "ScaleX", 1, 180);
+            Animate(scale, "ScaleY", 1, 180);
+            Animate(shift, "Y", 0, 200);
+            Animate(card, "Opacity", 1, 160);
             story.Begin();
         };
 
