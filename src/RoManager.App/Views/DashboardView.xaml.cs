@@ -439,32 +439,16 @@ public sealed partial class DashboardView : UserControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(12),
-            Margin = new Thickness(0, 8, 0, 0),
             Child = root,
-        };
-
-        // Triangle tail glued to the button. Drawn after the card so its base
-        // covers the card's top border line where the two meet.
-        var tail = new Polygon
-        {
-            Points =
-            {
-                new Point(0, 10),
-                new Point(8, 0),
-                new Point(16, 10),
-            },
-            Fill = cardBrush,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(10, 0, 0, 0),
         };
 
         var shell = new Grid();
         shell.Children.Add(card);
-        shell.Children.Add(tail);
 
+        // The card starts exactly where the button ends and shares its left
+        // edge, so the two read as one control instead of a floating popup.
         var anchor = TagFilterButton.TransformToVisual(null)
-            .TransformPoint(new Point(0, TagFilterButton.ActualHeight));
+            .TransformPoint(new Point(0, TagFilterButton.ActualHeight - 1));
         var popup = new Popup
         {
             Child = shell,
