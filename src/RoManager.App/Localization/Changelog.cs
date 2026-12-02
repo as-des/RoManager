@@ -15,19 +15,23 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
-        new("0.05", "30 ноября 2026", "November 30, 2026",
+        new("0.05", "2 декабря 2026", "December 2, 2026",
             new[]
             {
-                "Настройки перегруппированы: «Разное» отвечает за кастомизацию интерфейса — язык, акцент, столбцы таблицы и фон.",
-                "«Общие» теперь содержит сессию, настройки аккаунтов, Multi Roblox, Dev-tools и раздел «О приложении» с версией, лицензией и обновлениями.",
-                "Вкладка «Разработчик» убрана: подробное логирование переехало в «Общие» → Dev-tools.",
+                "«Режим игр»: полка с обложками, привязанными аккаунтами и быстрым запуском.",
+                "Игру можно добавить по ID или ссылке на плейс — название, иконка и баннер подтягиваются автоматически.",
+                "У каждой игры короткий тег из 4 символов со своим цветом: теги видны на полке и в списке аккаунтов.",
+                "В списке аккаунтов появился счётчик привязанных игр с подсказкой по тегам и фильтр по одной или нескольким играм.",
+                "Настройки перегруппированы: «Разное» отвечает за кастомизацию интерфейса, «Общие» — за сессию, аккаунты и «О приложении»; вкладка «Разработчик» убрана.",
                 "Версия обновлена до 0.05.",
             },
             new[]
             {
-                "Settings are regrouped: Miscellaneous now holds interface customisation — language, accent, table columns and background.",
-                "General now contains the session, account settings, Multi Roblox, Dev-tools and the About section with the version, licence and updates.",
-                "The Developer tab is gone; detailed logging moved to General → Dev-tools.",
+                "Games mode: a shelf of game cards with artwork, bound accounts and quick launch.",
+                "Add a game by place ID or link — the name, icon and banner are fetched automatically.",
+                "Every game gets a short four-character tag with its own colour, shown on the shelf and in the account list.",
+                "The account list shows a compact counter of bound games with a tag tooltip and a filter by one or more games.",
+                "Settings are regrouped: Miscellaneous holds interface customisation, General holds the session, accounts and About; the Developer tab is gone.",
                 "Version bumped to 0.05.",
             }),
         new("0.04", "29 ноября 2026", "November 29, 2026",
