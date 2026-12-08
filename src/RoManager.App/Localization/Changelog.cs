@@ -15,6 +15,29 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
+        new("0.06", "8 декабря 2026", "December 8, 2026",
+            new[]
+            {
+                "У каждого аккаунта появилась своя ссылка на приватный сервер: в панели игры кнопка «Подключить» открывает сервер по этой ссылке.",
+                "Колонки «Аватар» и «Статус» больше не сжимают текст: иконки заменены векторными значками, сортировка осталась кликабельной.",
+                "Аккаунты можно помечать: правый клик по строке добавляет метку, поиск и фильтр по меткам работают с ними же.",
+                "В списке аккаунтов появилась собственная колонка пометок: до двух чипов и счётчик «+N», вся подсказка — по наведению.",
+                "Фильтры по игре и по меткам объединены в одну карточку и могут применяться вместе.",
+                "Грибы изменения ширины столбцов теперь фиксируют только сам столбец и хранят его в пикселях.",
+                "История обновлений переработана: версия крупнее, рядом — дата, изменения чуть крупнее и читаемее.",
+                "Версия обновлена до 0.06.",
+            },
+            new[]
+            {
+                "Every account now has its own private server link: the game panel's connect button opens that server.",
+                "The avatar and status columns no longer squeeze text: vector icons replace the labels, sorting stays tappable.",
+                "Accounts can be tagged: right-click a row to add a label, and search and filters work with them.",
+                "The account list gained a dedicated labels column: up to two chips and a \"+N\" counter, full list on hover.",
+                "Game and label filters now live in one card and can be combined.",
+                "Column resize grips now move only the dragged column and are stored in pixels.",
+                "The changelog has been redesigned: bigger version, date next to it, slightly larger update lines.",
+                "Version bumped to 0.06.",
+            }),
         new("0.05", "2 декабря 2026", "December 2, 2026",
             new[]
             {

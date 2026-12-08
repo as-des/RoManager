@@ -25,6 +25,8 @@ public sealed class GameEntry
     public string Tag = "";
     /** Accent colour of the tag badge as #rrggbb. */
     public string TagColor = "";
+    /** Saved private-server link or code for this place. */
+    public string PrivateLink = "";
 
     [JsonIgnore]
     public string DisplayTag => string.IsNullOrWhiteSpace(Tag)
@@ -57,6 +59,32 @@ public static class GameCatalog
 
     public static string ArtPath(string file) =>
         string.IsNullOrEmpty(file) ? null : Path.Combine(ArtDir, file);
+
+    static readonly Regex PrivateCode = new(
+        @"(?:privateServerLinkCode|accessCode|linkCode|code)=([A-Za-z0-9]+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /**
+     * Extracts the private-server code from a roblox.com link, a bare code or
+     * an already saved value. Returns null when the input does not contain one.
+     */
+    public static string ParsePrivateCode(string input)
+    {
+        var value = (input ?? "").Trim();
+        if (value.Length == 0) return null;
+        var match = PrivateCode.Match(value);
+        if (match.Success) return match.Groups[1].Value;
+        return Regex.IsMatch(value, @"^[A-Za-z0-9]{8,}$") ? value : null;
+    }
+
+    /** Place id found inside a full game link; null for bare codes and ids. */
+    public static string PlaceIdInLink(string input)
+    {
+        var value = (input ?? "").Trim();
+        if (!value.Contains("roblox.com", StringComparison.OrdinalIgnoreCase)) return null;
+        var match = PlaceInUrl.Match(value);
+        return match.Success ? match.Groups[1].Value : null;
+    }
 
     /** Badge palette shared by the add-game dialog and the fallback colours. */
     public static readonly string[] TagPalette =
@@ -160,7 +188,7 @@ public static class GameCatalog
      * Thumbnails are generated asynchronously by Roblox; poll for a short
      * while until the state becomes Completed. Returns the cached file name.
      */
-    static string DownloadThumb(string url, Func<JsonElement, string> pickUrl, string file)
+    static string DownloadThumb(string url, Func<JsonElement, string> pickUrl, string file, string dir = null)
     {
         for (int attempt = 0; attempt < 6; attempt++)
         {
@@ -174,7 +202,7 @@ public static class GameCatalog
 
                 var imageUrl = pickUrl(root);
                 if (state == "Completed" && !string.IsNullOrEmpty(imageUrl))
-                    return Download(imageUrl, file);
+                    return Download(imageUrl, file, dir);
                 if (state is "Blocked" or "Error" or "Invalid") return null;
             }
             catch { }
@@ -184,14 +212,15 @@ public static class GameCatalog
         return null;
     }
 
-    static string Download(string url, string file)
+    static string Download(string url, string file, string dir = null)
     {
         try
         {
-            Directory.CreateDirectory(ArtDir);
+            var target = dir ?? ArtDir;
+            Directory.CreateDirectory(target);
             var bytes = Cdn.GetByteArrayAsync(url).GetAwaiter().GetResult();
             if (bytes.Length == 0) return null;
-            File.WriteAllBytes(Path.Combine(ArtDir, file), bytes);
+            File.WriteAllBytes(Path.Combine(target, file), bytes);
             return file;
         }
         catch
@@ -199,6 +228,11 @@ public static class GameCatalog
             return null;
         }
     }
+
+    /** Shared thumbnail downloader used by the avatar cache. */
+    internal static string DownloadThumbnail(string url, string file, string dir) =>
+        DownloadThumb(url, el => el.GetProperty("data")[0].TryGetProperty("imageUrl", out var link)
+            ? link.GetString() : null, file, dir);
 
     /**
      * CDN client with a DNS fallback. On some networks (for example, where

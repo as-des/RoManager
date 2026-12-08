@@ -163,7 +163,7 @@ public sealed partial class AddGameAccountsWindow : Window
 
         var name = new TextBlock
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
+            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
             Foreground = new SolidColorBrush(Colors.White),
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -175,7 +175,7 @@ public sealed partial class AddGameAccountsWindow : Window
 
         var last = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
+            Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
             Foreground = Muted,
             FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Center,

@@ -174,6 +174,8 @@ static class Vault
         public bool SharePresence = true;
         public bool UseBundledChrome = true;
         public bool DevLogMode = false;
+        /** Account labels offered in the row context menu, without the leading #. */
+        public List<string> Labels = new() { "farm", "main", "alt", "trade" };
     }
 
     static VaultSession S => CoreHost.Session;
@@ -271,8 +273,13 @@ static class Vault
                 var repo = JsonSerializer.Deserialize<AccountRepo>(json, Jsons.Opt) ?? new AccountRepo();
                 // Older vaults have no game fields; keep the lists non-null.
                 repo.Games ??= new List<GameEntry>();
+                repo.Settings ??= new UserSettings();
+                repo.Settings.Labels ??= new List<string>();
                 foreach (var account in repo.Accounts)
+                {
                     account.GameTags ??= new List<string>();
+                    account.Labels ??= new List<string>();
+                }
                 return repo;
             }
             catch (Exception ex)
@@ -402,6 +409,66 @@ static class Vault
     public static List<AccountInfo> AccountsForGame(string placeId) =>
         _repo.Accounts.Where(a => a.GameTags != null && a.GameTags.Contains(placeId)).ToList();
 
+    /* ---------- account labels ---------- */
+
+    public const int LabelMaxLength = 6;
+
+    /** Labels configured in Settings; never null. */
+    public static List<string> Labels =>
+        Settings.Labels ??= new List<string>();
+
+    /** Strips the #, whitespace and unsupported characters, then caps the length. */
+    public static string NormalizeLabel(string raw)
+    {
+        var value = (raw ?? "").Trim().TrimStart('#').Trim();
+        var chars = value.Where(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-' or '.').ToArray();
+        var clean = new string(chars);
+        return clean.Length > LabelMaxLength ? clean[..LabelMaxLength] : clean;
+    }
+
+    /** Adds a label to the Settings list; false when empty, too long or a duplicate. */
+    public static bool AddLabel(string raw, out string label)
+    {
+        label = NormalizeLabel(raw);
+        if (label.Length == 0) return false;
+        var value = label;
+        if (Labels.Any(l => string.Equals(l, value, StringComparison.OrdinalIgnoreCase))) return false;
+        Labels.Add(value);
+        Save();
+        return true;
+    }
+
+    /** Removes a label from Settings and from every account that carries it. */
+    public static void RemoveLabel(string label)
+    {
+        var index = Labels.FindIndex(l => string.Equals(l, label, StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return;
+        var stored = Labels[index];
+        Labels.RemoveAt(index);
+        foreach (var account in _repo.Accounts)
+            account.Labels?.RemoveAll(l => string.Equals(l, stored, StringComparison.OrdinalIgnoreCase));
+        Save();
+    }
+
+    /** Toggles one label on one account; returns the new state. */
+    public static bool ToggleAccountLabel(long accountId, string label)
+    {
+        var account = Find(accountId);
+        if (account == null || string.IsNullOrEmpty(label)) return false;
+        account.Labels ??= new List<string>();
+        var existing = account.Labels.FirstOrDefault(l =>
+            string.Equals(l, label, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            account.Labels.Remove(existing);
+            Save();
+            return false;
+        }
+        account.Labels.Add(label);
+        Save();
+        return true;
+    }
+
     public static AccountInfo Upsert(AccountInfo a)
     {
         var ex = _repo.Accounts.FirstOrDefault(x => x.UserId == a.UserId && a.UserId > 0);
@@ -457,6 +524,10 @@ public class AccountInfo
     public bool Favorite;
     /** Place ids of the game slots this account is bound to. */
     public List<string> GameTags = new();
+    /** Short custom labels such as farm or main, shown next to the name. */
+    public List<string> Labels = new();
+    /** Cached avatar file name inside AvatarArt/, empty until fetched. */
+    public string AvatarFile = "";
 }
 
 /* --------------------------------------------------------- ROBLOX API */

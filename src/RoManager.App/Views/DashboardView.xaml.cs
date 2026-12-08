@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -58,9 +58,16 @@ public sealed partial class DashboardView : UserControl
     bool _sortDesc;
     /** Place ids selected in the tag filter; empty means no filter. */
     readonly HashSet<string> _tagFilter = new();
+    /** Labels selected in the filter card; empty means no filter. */
+    readonly HashSet<string> _labelFilter = new();
     Button _tagFilterClearButton;
     Popup _tagFilterPopup;
     long _tagFilterClosedAt;
+    /** Row grids kept in sync while a column grip is dragged. */
+    readonly List<Grid> _rowGrids = new();
+    /** The name column never shrinks below this, so the table cannot collapse. */
+    const double MinNameWidth = 130;
+    bool _sanitizingWidths;
 
     public event Action LogoutRequested;
     public event Action SettingsRequested;
@@ -84,12 +91,16 @@ public sealed partial class DashboardView : UserControl
     public DashboardView()
     {
         InitializeComponent();
+        SetupColumnGrips();
         ApplyColumnVisibility();
+        AccountsHeaderGrid.SizeChanged += (_, _) => SanitizeWidths();
+        AccountsScroll.SizeChanged += (_, _) => SanitizeWidths();
         ApplyLanguage();
         ApplyGameMode();
         Loaded += (_, _) =>
         {
             ApplyResponsiveLayout();
+            SanitizeWidths();
             AccountsBar.Attach(AccountsScroll);
             GamesBar.Attach(GamesScroll);
             GameTableBar.Attach(GameTableScroll);
@@ -133,12 +144,13 @@ public sealed partial class DashboardView : UserControl
     {
         var s = Strings.I;
         AccountsTitle.Text = s["dash.accounts"];
-        ColAccount.Text = s["dash.colAccount"];
-        ColStatus.Text = s["dash.colStatus"];
-        ColLast.Text = s["dash.colLast"];
-        ColData.Text = s["dash.colData"];
-        ColTags.Text = s["dash.tagsColumn"];
-        ActionsTitle.Text = s["dash.actions"];
+        ToolTipService.SetToolTip(HeaderLabels, s["dash.labels"]);
+        ToolTipService.SetToolTip(HeaderStatus, s["dash.colStatus"]);
+        ToolTipService.SetToolTip(HeaderLast, s["dash.colLast"]);
+        ToolTipService.SetToolTip(HeaderData, s["dash.colData"]);
+        ToolTipService.SetToolTip(ColAvatarIcon, s["dash.colAvatar"]);
+        ToolTipService.SetToolTip(ColTagsIcon, s["dash.tagsColumn"]);
+        ToolTipService.SetToolTip(HeaderName, s["dash.colAccount"]);        ActionsTitle.Text = s["dash.actions"];
         AddText.Text = s["dash.add"];
         DeleteButton.Tag = s["dash.delete"];
         RefreshButton.Tag = s["dash.refresh"];
@@ -167,16 +179,21 @@ public sealed partial class DashboardView : UserControl
         GameAddAccountText.Text = s["dash.add"];
         ToolTipService.SetToolTip(GameAddAccountButton, s["dash.gameAddAccount"]);
         GameActionsTitle.Text = s["dash.actions"];
-        GameConnectTitle.Text = s["dash.gameConnectTitle"];
         GameConnectText.Text = s["dash.gameConnect"];
-        GameConnectHint.Text = s["dash.gameConnectHint"];
         GameAccountsEmpty.Text = s["dash.gameNoAccounts"];
         GameAccountSearchBox.PlaceholderText = s["dash.gameAccountsSearch"];
-        GameColAccount.Text = s["dash.colAccount"];
-        GameColStatus.Text = s["dash.colStatus"];
-        GameColLast.Text = s["dash.colLast"];
-        GameColData.Text = s["dash.colData"];
-        GameColTag.Text = s["dash.gameTagColumn"];
+        ToolTipService.SetToolTip(GameHeaderName, s["dash.colAccount"]);
+        ToolTipService.SetToolTip(GameHeaderStatus, s["dash.colStatus"]);        ToolTipService.SetToolTip(GameHeaderLast, s["dash.colLast"]);
+        ToolTipService.SetToolTip(GameHeaderData, s["dash.colData"]);
+        ToolTipService.SetToolTip(GameColAvatar, s["dash.colAvatar"]);
+        ToolTipService.SetToolTip(GameColTag, s["dash.gameTagColumn"]);
+        GamePrivateTitle.Text = s["dash.gamePrivateTitle"];
+        GamePrivateLinkBox.PlaceholderText = s["dash.gamePrivatePlaceholder"];
+        ToolTipService.SetToolTip(GamePrivateInfo, s["dash.gamePrivateHint"]);
+        ToolTipService.SetToolTip(GamePrivateTitle, s["dash.gamePrivateHint"]);
+        ToolTipService.SetToolTip(GamePrivateJoinButton, s["dash.gamePrivateJoin"]);
+        GamePrivateEditButton.Tag = s["dash.gamePrivateEdit"];
+        UpdatePrivateLinkUi();
         ApplyGameColumnVisibility();
         UpdateGameSelectionUi();
 
@@ -203,16 +220,25 @@ public sealed partial class DashboardView : UserControl
     /** Shows or hides the optional columns and keeps the header in sync with rows. */
     void ApplyColumnVisibility()
     {
-        ApplyColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, 16);
-        ApplyColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, 25);
-        ApplyColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, 25);
-        ApplyColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, 10);
+        ApplyFixedColumn(ColAvatarWidth, ColAvatarIcon, DashboardPrefs.ShowAvatar, 40);
+        ColNameWidth.MinWidth = MinNameWidth;
+        ApplyFixedColumn(ColLabelsWidth, HeaderLabels, true, DashboardPrefs.WidthLabels);
+        ApplyFixedColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, DashboardPrefs.WidthStatus);
+        ApplyFixedColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, DashboardPrefs.WidthLast);
+        ApplyFixedColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, DashboardPrefs.WidthData);
+        ApplyFixedColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, DashboardPrefs.WidthTags);
+
+        // The name column takes the space that is left and is written as a
+        // pixel width, identical in the header and in every row, so the header
+        // and the rows can never drift apart.
+        HeaderName.Visibility = Visibility.Visible;
 
         // A hidden column cannot stay the active sort: fall back to the name.
         if (!DashboardPrefs.ShowStatus && _sortColumn == "status") _sortColumn = "name";
         if (!DashboardPrefs.ShowLast && _sortColumn == "last") _sortColumn = "name";
         if (!DashboardPrefs.ShowData && _sortColumn == "data") _sortColumn = "name";
         UpdateSortIcons();
+        SanitizeWidths();
     }
 
     static void ApplyColumn(ColumnDefinition column, FrameworkElement header, bool visible, double starWidth)
@@ -221,6 +247,180 @@ public sealed partial class DashboardView : UserControl
             ? new GridLength(starWidth, GridUnitType.Star)
             : new GridLength(0);
         header.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    static void ApplyFixedColumn(ColumnDefinition column, FrameworkElement header, bool visible, double width)
+    {
+        column.Width = visible ? new GridLength(width) : new GridLength(0);
+        header.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /* ---------- draggable column widths ---------- */
+
+    double[] _dragWidths;
+
+    static double[] CurrentWidths() => new[]
+    {
+        DashboardPrefs.WidthLabels,
+        DashboardPrefs.WidthStatus,
+        DashboardPrefs.WidthLast,
+        DashboardPrefs.WidthData,
+        DashboardPrefs.WidthTags,
+    };
+
+    /** Grips sit on the right edge of each resizable header cell. */
+    void SetupColumnGrips()
+    {
+        AttachGrip(HeaderLabels, 3, 0);
+        AttachGrip(HeaderStatus, 4, 1);
+        AttachGrip(HeaderLast, 5, 2);
+        AttachGrip(HeaderData, 6, 3);
+        AttachGrip(HeaderTags, 7, 4);
+    }
+
+    void AttachGrip(FrameworkElement header, int column, int widthIndex)
+    {
+        var grip = new ColumnGrip
+        {
+            // The grip belongs to the column on its right: it sits on the left
+            // edge of that header, so dragging it left widens that column.
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(-2, 0, 0, 0),
+        };
+        Grid.SetColumn(grip, column);
+        grip.Dragged += delta =>
+        {
+            _dragWidths ??= CurrentWidths();
+
+            // Keep every other column untouched: only the dragged one changes,
+            // and it may not squeeze the name column below MinNameWidth.
+            var visible = VisibleFlags();
+            double neighbour = 0;
+            for (int i = 0; i < _dragWidths.Length; i++)
+                if (i != widthIndex && visible[i]) neighbour += _dragWidths[i];
+
+            double space = ColumnSpace();
+            double max = space > 0
+                ? Math.Max(DashboardPrefs.MinColumnWidth, space - MinNameWidth - neighbour)
+                : double.PositiveInfinity;
+            if (max < DashboardPrefs.MinColumnWidth) max = DashboardPrefs.MinColumnWidth;
+
+            // The grip is on the left edge, so moving left (negative delta)
+            // makes the column wider.
+            _dragWidths[widthIndex] = Math.Clamp(
+                _dragWidths[widthIndex] - delta,
+                DashboardPrefs.MinColumnWidth,
+                max);
+            ApplyWidths(_dragWidths);
+        };
+        grip.DragFinished += () =>
+        {
+            if (_dragWidths == null) return;
+            var w = _dragWidths;
+            DashboardPrefs.SaveWidths(w[0], w[1], w[2], w[3], w[4]);
+            _dragWidths = null;
+            ApplyColumnVisibility();
+        };
+        AccountsHeaderGrid.Children.Add(grip);
+    }
+
+    /** Width available to the six resizable columns (name + five fixed). */
+    double ColumnSpace()
+    {
+        // The rows live in AccountsScroll: its content width minus the row
+        // padding is the exact width of a row grid. The header reserves the
+        // same width (scrollbar column + padding), so both grids line up.
+        double rowWidth = AccountsScroll.ActualWidth - AccountsScroll.Padding.Right - 22;
+        if (rowWidth <= 0)
+            rowWidth = AccountsHeaderGrid.ActualWidth - 22;
+        // Rows hold checkbox 40, avatar 40 and the trailing star 34.
+        return Math.Max(0, rowWidth - 40 - 40 - 34);
+    }
+
+    static bool[] VisibleFlags() => new[]
+    {
+        true,
+        DashboardPrefs.ShowStatus,
+        DashboardPrefs.ShowLast,
+        DashboardPrefs.ShowData,
+        DashboardPrefs.GameMode,
+    };
+
+    /**
+     * Applies the persisted widths, shrinking them when they no longer fit
+     * (for example after a window resize) and giving the name column the rest.
+     */
+    void SanitizeWidths()
+    {
+        if (_sanitizingWidths || _dragWidths != null || !IsLoaded) return;
+        double space = ColumnSpace();
+        if (space <= 0) return;
+
+        _sanitizingWidths = true;
+        try
+        {
+            var widths = CurrentWidths();
+            var visible = VisibleFlags();
+            double total = 0;
+            for (int i = 0; i < widths.Length; i++)
+                if (visible[i]) total += Math.Max(DashboardPrefs.MinColumnWidth, widths[i]);
+
+            double budget = Math.Max(0, space - MinNameWidth);
+            if (total > budget && total > 0)
+            {
+                // Shrink only for this layout pass. The stored widths keep the
+                // user's preference, so a wider window restores them.
+                double scale = budget / total;
+                for (int i = 0; i < widths.Length; i++)
+                    if (visible[i])
+                        widths[i] = Math.Max(DashboardPrefs.MinColumnWidth, widths[i] * scale);
+            }
+            ApplyWidths(widths);
+        }
+        finally
+        {
+            _sanitizingWidths = false;
+        }
+    }
+
+    /** Applies pixel widths to the header and to every rendered row. */
+    void ApplyWidths(double[] widths)
+    {
+        var visible = VisibleFlags();
+        double fixedSum = 0;
+        for (int i = 0; i < widths.Length; i++)
+            if (visible[i]) fixedSum += Math.Max(DashboardPrefs.MinColumnWidth, widths[i]);
+
+        double space = ColumnSpace();
+        double name = space > 0
+            ? Math.Max(MinNameWidth, space - fixedSum)
+            : 260;
+
+        SetWidth(ColNameWidth, true, name, MinNameWidth);
+        SetWidth(ColLabelsWidth, true, widths[0]);
+        SetWidth(ColStatusWidth, DashboardPrefs.ShowStatus, widths[1]);
+        SetWidth(ColLastWidth, DashboardPrefs.ShowLast, widths[2]);
+        SetWidth(ColDataWidth, DashboardPrefs.ShowData, widths[3]);
+        SetWidth(ColTagsWidth, DashboardPrefs.GameMode, widths[4]);
+
+        foreach (var grid in _rowGrids)
+        {
+            if (grid.ColumnDefinitions.Count < 9) continue;
+            SetWidth(grid.ColumnDefinitions[2], true, name, MinNameWidth);
+            SetWidth(grid.ColumnDefinitions[3], true, widths[0]);
+            SetWidth(grid.ColumnDefinitions[4], DashboardPrefs.ShowStatus, widths[1]);
+            SetWidth(grid.ColumnDefinitions[5], DashboardPrefs.ShowLast, widths[2]);
+            SetWidth(grid.ColumnDefinitions[6], DashboardPrefs.ShowData, widths[3]);
+            SetWidth(grid.ColumnDefinitions[7], DashboardPrefs.GameMode, widths[4]);
+        }
+    }
+
+    static void SetWidth(ColumnDefinition column, bool visible, double width,
+        double minimum = DashboardPrefs.MinColumnWidth)
+    {
+        column.Width = visible
+            ? new GridLength(Math.Max(minimum, width))
+            : new GridLength(0);
     }
 
     public void Reload()
@@ -243,11 +443,12 @@ public sealed partial class DashboardView : UserControl
         }
 
         AccountList.Children.Clear();
+        _rowGrids.Clear();
 
         _view.Clear();
         _view.AddRange(BuildView(accounts));
 
-        AccountsTitle.Text = _tagFilter.Count > 0
+        AccountsTitle.Text = _tagFilter.Count > 0 || _labelFilter.Count > 0
             ? $"{Strings.I["dash.accounts"]} ({_view.Count}/{accounts.Count})"
             : $"{Strings.I["dash.accounts"]} ({accounts.Count})";
         UpdateTagFilterButton();
@@ -268,8 +469,10 @@ public sealed partial class DashboardView : UserControl
         }
 
         AccountList.Children.Add(BuildSpacer());
+        ApplyWidths(CurrentWidths());
         UpdateControls(accounts);
         ReloadGames();
+        EnsureAvatars(accounts);
     }
 
     /** Favourites always come first; within groups the chosen sort applies. */
@@ -279,11 +482,13 @@ public sealed partial class DashboardView : UserControl
         var result = new List<AccountInfo>();
 
         if (!string.IsNullOrEmpty(query))
-            all = all.Where(a =>
-                (a.Name ?? "").Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            all = all.Where(a => MatchesQuery(a, query)).ToList();
 
         if (_tagFilter.Count > 0)
             all = all.Where(a => (a.GameTags ?? new List<string>()).Any(_tagFilter.Contains)).ToList();
+
+        if (_labelFilter.Count > 0)
+            all = all.Where(a => (a.Labels ?? new List<string>()).Any(_labelFilter.Contains)).ToList();
 
         result.AddRange(ApplySort(all.Where(a => a.Favorite)));
         result.AddRange(ApplySort(all.Where(a => !a.Favorite)));
@@ -318,6 +523,16 @@ public sealed partial class DashboardView : UserControl
             System.Globalization.DateTimeStyles.None, out var value)
             ? value
             : DateTime.MinValue;
+
+    /** The account search matches the login and every label, with or without #. */
+    static bool MatchesQuery(AccountInfo account, string query)
+    {
+        if ((account.Name ?? "").Contains(query, StringComparison.CurrentCultureIgnoreCase)) return true;
+        var labelQuery = query.TrimStart('#').Trim();
+        if (labelQuery.Length == 0) return false;
+        return (account.Labels ?? new List<string>())
+            .Any(label => label.Contains(labelQuery, StringComparison.CurrentCultureIgnoreCase));
+    }
 
     /* ---------- search and sorting ---------- */
 
@@ -421,12 +636,46 @@ public sealed partial class DashboardView : UserControl
             root.Children.Add(host);
         }
 
+        var labels = Vault.Labels ?? new List<string>();
+        if (labels.Count > 0)
+        {
+            root.Children.Add(new TextBlock
+            {
+                Text = Strings.I["dash.labels"],
+                Style = (Style)Application.Current.Resources["AppCaption"],
+                Margin = new Thickness(2, 10, 0, 6),
+            });
+
+            var labelList = new StackPanel { Spacing = 1 };
+            foreach (var label in labels)
+            {
+                string current = label;
+                var chip = BuildLabelChip(current);
+                chip.Margin = new Thickness(8, 0, 0, 0);
+                var check = new CheckBox
+                {
+                    Content = chip,
+                    MinWidth = 0,
+                    MinHeight = 0,
+                    Height = 27,
+                    Padding = new Thickness(0, 0, 4, 0),
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    IsChecked = _labelFilter.Contains(current),
+                };
+                check.Checked += (_, _) => SetLabelFilter(current, true);
+                check.Unchecked += (_, _) => SetLabelFilter(current, false);
+                labelList.Children.Add(check);
+            }
+            root.Children.Add(labelList);
+        }
+
         var clear = new Button
         {
             Content = Strings.I["dash.tagFilterClear"],
             Style = (Style)Application.Current.Resources["AppSecondaryButton"],
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            IsEnabled = _tagFilter.Count > 0,
+            IsEnabled = _tagFilter.Count > 0 || _labelFilter.Count > 0,
+            Margin = new Thickness(0, 8, 0, 0),
         };
         _tagFilterClearButton = clear;
         root.Children.Add(clear);
@@ -461,6 +710,7 @@ public sealed partial class DashboardView : UserControl
         clear.Click += (_, _) =>
         {
             _tagFilter.Clear();
+            _labelFilter.Clear();
             UpdateTagFilterButton();
             Reload();
             CloseTagFilter();
@@ -519,7 +769,17 @@ public sealed partial class DashboardView : UserControl
         if (selected) _tagFilter.Add(placeId);
         else _tagFilter.Remove(placeId);
         if (_tagFilterClearButton != null)
-            _tagFilterClearButton.IsEnabled = _tagFilter.Count > 0;
+            _tagFilterClearButton.IsEnabled = _tagFilter.Count > 0 || _labelFilter.Count > 0;
+        UpdateTagFilterButton();
+        Reload();
+    }
+
+    void SetLabelFilter(string label, bool selected)
+    {
+        if (selected) _labelFilter.Add(label);
+        else _labelFilter.Remove(label);
+        if (_tagFilterClearButton != null)
+            _tagFilterClearButton.IsEnabled = _tagFilter.Count > 0 || _labelFilter.Count > 0;
         UpdateTagFilterButton();
         Reload();
     }
@@ -528,7 +788,7 @@ public sealed partial class DashboardView : UserControl
     void UpdateTagFilterButton()
     {
         if (TagFilterButton == null) return;
-        bool active = DashboardPrefs.GameMode && _tagFilter.Count > 0;
+        bool active = _tagFilter.Count > 0 || _labelFilter.Count > 0;
         if (active)
         {
             var accent = AccentColor;
@@ -625,30 +885,386 @@ public sealed partial class DashboardView : UserControl
         return panel;
     }
 
+    /** Round cached avatar with a neutral placeholder until the image arrives. */
+    FrameworkElement BuildAccountAvatar(AccountInfo account)
+    {
+        var frame = new Border
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(13),
+            Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x1A, 0x1C, 0x24)),
+            BorderBrush = SubtleBrush,
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+
+        var path = AvatarCatalog.PathFor(account.AvatarFile);
+        if (!string.IsNullOrEmpty(path) && File.Exists(path))
+        {
+            frame.Child = new Image
+            {
+                Source = new BitmapImage(new Uri(path)),
+                Stretch = Stretch.UniformToFill,
+            };
+        }
+        else
+        {
+            frame.Child = new FontIcon
+            {
+                Glyph = "\uE77B",
+                FontSize = 14,
+                Foreground = MutedBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+        return frame;
+    }
+
+    /** Login only; the main table renders labels in their own column. */
+    FrameworkElement BuildAccountNamePlain(AccountInfo account)
+    {
+        return new TextBlock
+        {
+            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
+            Foreground = TextBrush,
+            FontSize = 13.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+    }
+
+    /**
+     * Label column: as many chips as fit in one line, then a "+N" counter.
+     * The tooltip always lists every label of the account.
+     */
+    FrameworkElement BuildAccountLabels(AccountInfo account)
+    {
+        var labels = account.Labels ?? new List<string>();
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var host = new Border
+        {
+            Child = panel,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+
+        // The column can be resized, so the chips are re-laid out on every
+        // width change: as many as fit, then a "+N" counter. The full list is
+        // always available in the tooltip.
+        double lastWidth = -1;
+        void Render()
+        {
+            double avail = Math.Max(0, host.ActualWidth - 10);
+            if (Math.Abs(avail - lastWidth) < 1) return;
+            lastWidth = avail;
+
+            panel.Children.Clear();
+            if (labels.Count == 0)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "—",
+                    Foreground = MutedBrush,
+                    FontSize = 13.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                return;
+            }
+
+            // Measure the real chips, not an estimate, so nothing gets clipped.
+            var chips = labels.Select(label => (FrameworkElement)BuildLabelChip(label)).ToList();
+            var counter = BuildLabelCountChip(labels.Count);
+            var unbounded = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            foreach (var chip in chips) chip.Measure(unbounded);
+            counter.Measure(unbounded);
+            double counterWidth = counter.DesiredSize.Width;
+
+            int shown = 0;
+            double used = 0;
+            for (int i = 0; i < chips.Count; i++)
+            {
+                double gap = shown > 0 ? 4 : 0;
+                double reserve = i < chips.Count - 1 ? 4 + counterWidth : 0;
+                if (used + gap + chips[i].DesiredSize.Width + reserve > avail) break;
+                used += gap + chips[i].DesiredSize.Width;
+                shown++;
+            }
+
+            if (shown == 0)
+            {
+                // Only a counter fits: show it so the user knows more exist.
+                if (chips.Count > 1 && counterWidth <= avail)
+                {
+                    panel.Children.Add(counter);
+                    return;
+                }
+                shown = 1;
+            }
+
+            for (int i = 0; i < shown; i++)
+                panel.Children.Add(chips[i]);
+
+            int extra = labels.Count - shown;
+            if (extra > 0) panel.Children.Add(BuildLabelCountChip(extra));
+        }
+
+        host.SizeChanged += (_, e) =>
+        {
+            host.Clip = new RectangleGeometry
+            {
+                Rect = new Rect(0, 0, Math.Max(0, e.NewSize.Width), Math.Max(0, e.NewSize.Height)),
+            };
+            Render();
+        };
+        Render();
+
+        if (labels.Count > 0)
+            ToolTipService.SetToolTip(host, string.Join("  ", labels.Select(l => "#" + l)));
+
+        return host;
+    }
+
+    static FrameworkElement BuildLabelCountChip(int extra)
+    {
+        return new Border
+        {
+            Height = 18,
+            Padding = new Thickness(5, 0, 5, 0),
+            CornerRadius = new CornerRadius(5),
+            Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "+" + extra,
+                FontSize = 10.5,
+                Foreground = MutedBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    /** Login plus its #labels, with the name trimming when labels take space. */
+    FrameworkElement BuildAccountName(AccountInfo account)
+    {        var grid = new Grid
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var name = new TextBlock
+        {
+            Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
+            Foreground = TextBrush,
+            FontSize = 13.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        grid.Children.Add(name);
+
+        var labels = account.Labels ?? new List<string>();
+        if (labels.Count > 0)
+        {
+            var chips = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            foreach (var label in labels)
+                chips.Children.Add(BuildLabelChip(label));
+            Grid.SetColumn(chips, 1);
+            grid.Children.Add(chips);
+        }
+        return grid;
+    }
+
+    static FrameworkElement BuildLabelChip(string label)
+    {
+        return new Border
+        {
+            Height = 18,
+            Padding = new Thickness(5, 0, 5, 0),
+            CornerRadius = new CornerRadius(5),
+            Background = new SolidColorBrush(Color.FromArgb(0x2E, AccentColor.R, AccentColor.G, AccentColor.B)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, AccentColor.R, AccentColor.G, AccentColor.B)),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "#" + label,
+                FontSize = 10.5,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0xEE, 0xFF)),
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    readonly HashSet<long> _avatarAttempted = new();
+    bool _avatarFetching;
+
+    /** Fetches missing avatars in the background, then repaints the rows once. */
+    void EnsureAvatars(List<AccountInfo> accounts)
+    {
+        if (_avatarFetching || accounts == null) return;
+
+        var missing = accounts
+            .Where(a => a.UserId > 0 && !_avatarAttempted.Contains(a.UserId) && !AvatarCatalog.HasFile(a))
+            .ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var account in missing) _avatarAttempted.Add(account.UserId);
+        _avatarFetching = true;
+
+        _ = Task.Run(() =>
+        {
+            bool changed = false;
+            foreach (var account in missing)
+            {
+                try { if (AvatarCatalog.Refresh(account)) changed = true; }
+                catch (Exception ex) { CoreHost.Log("avatar fetch: " + ex.Message); }
+            }
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                _avatarFetching = false;
+                if (!changed) return;
+                Vault.Save();
+                Reload();
+                if (_openGameId != null) ReloadGameAccounts();
+            });
+        });
+    }
+
+    /** Row context menu: refresh, toggle a configured label, delete. */
+    MenuFlyout BuildAccountMenu(AccountInfo account)
+    {
+        var s = Strings.I;
+        var menu = new MenuFlyout();
+
+        var refresh = new MenuFlyoutItem
+        {
+            Text = s["dash.refresh"],
+            Icon = new FontIcon { Glyph = "\uE72C" },
+        };
+        refresh.Click += async (_, _) => await RefreshAccountAsync(account);
+        menu.Items.Add(refresh);
+
+        var labels = new MenuFlyoutSubItem
+        {
+            Text = s["dash.labels"],
+            Icon = new FontIcon { Glyph = "\uE8EC" },
+        };
+        var configured = Vault.Labels;
+        if (configured.Count == 0)
+        {
+            labels.Items.Add(new MenuFlyoutItem
+            {
+                Text = s["dash.labelNone"],
+                IsEnabled = false,
+            });
+        }
+        else
+        {
+            foreach (var label in configured)
+            {
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = "#" + label,
+                    IsChecked = (account.Labels ?? new List<string>())
+                        .Any(l => string.Equals(l, label, StringComparison.OrdinalIgnoreCase)),
+                };
+                item.Click += (_, _) =>
+                {
+                    Vault.ToggleAccountLabel(account.Id, label);
+                    Reload();
+                    if (_openGameId != null) ReloadGameAccounts();
+                };
+                labels.Items.Add(item);
+            }
+        }
+        menu.Items.Add(labels);
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        var delete = new MenuFlyoutItem
+        {
+            Text = s["dash.delete"],
+            Icon = new FontIcon { Glyph = "\uE74D" },
+        };
+        delete.Click += async (_, _) => await DeleteAccountAsync(account);
+        menu.Items.Add(delete);
+        return menu;
+    }
+
+    async Task DeleteAccountAsync(AccountInfo account)
+    {
+        var s = Strings.I;
+        var confirm = new ConfirmWindow(
+            s["dash.deleteHeading"],
+            s["dash.deleteHeading"],
+            s.F("dash.deleteOne", account.Name),
+            s["dash.delete"],
+            danger: true);
+        if (!await confirm.ShowAsync()) return;
+
+        Vault.Remove(new[] { account.Id });
+        AvatarCatalog.Delete(account);
+        _selected.Remove(account.Id);
+        _gameAccountSelected.Remove(account.Id);
+        Reload();
+        if (_openGameId != null) ReloadGameAccounts();
+    }
+
     FrameworkElement BuildRow(AccountInfo account, int index)
     {
         bool selected = _selected.Contains(account.Id);
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.ShowStatus ? new GridLength(16, GridUnitType.Star) : new GridLength(0),
+            Width = DashboardPrefs.ShowAvatar ? new GridLength(40) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.ShowLast ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
+            Width = new GridLength(1, GridUnitType.Star),
+            MinWidth = MinNameWidth,
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DashboardPrefs.WidthLabels) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.ShowStatus ? new GridLength(DashboardPrefs.WidthStatus) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.ShowData ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
+            Width = DashboardPrefs.ShowLast ? new GridLength(DashboardPrefs.WidthLast) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.GameMode ? new GridLength(10, GridUnitType.Star) : new GridLength(0),
+            Width = DashboardPrefs.ShowData ? new GridLength(DashboardPrefs.WidthData) : new GridLength(0),
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.GameMode ? new GridLength(DashboardPrefs.WidthTags) : new GridLength(0),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        _rowGrids.Add(grid);
 
         // Checkbox
         var box = new Border
@@ -674,17 +1290,20 @@ public sealed partial class DashboardView : UserControl
         Grid.SetColumn(box, 0);
         grid.Children.Add(box);
 
-        var name = new TextBlock
+        if (DashboardPrefs.ShowAvatar)
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
-            Foreground = TextBrush,
-            FontSize = 13.5,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        Grid.SetColumn(name, 1);
+            var avatar = BuildAccountAvatar(account);
+            Grid.SetColumn(avatar, 1);
+            grid.Children.Add(avatar);
+        }
+
+        var name = BuildAccountNamePlain(account);
+        Grid.SetColumn(name, 2);
         grid.Children.Add(name);
+
+        var labelsCell = BuildAccountLabels(account);
+        Grid.SetColumn(labelsCell, 3);
+        grid.Children.Add(labelsCell);
 
         if (DashboardPrefs.ShowStatus)
         {
@@ -709,7 +1328,7 @@ public sealed partial class DashboardView : UserControl
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            Grid.SetColumn(status, 2);
+            Grid.SetColumn(status, 4);
             grid.Children.Add(status);
         }
 
@@ -717,14 +1336,14 @@ public sealed partial class DashboardView : UserControl
         {
             var last = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
+                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
                 Foreground = MutedBrush,
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 0, 10, 0),
             };
-            Grid.SetColumn(last, 3);
+            Grid.SetColumn(last, 5);
             grid.Children.Add(last);
         }
 
@@ -738,14 +1357,14 @@ public sealed partial class DashboardView : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
-            Grid.SetColumn(data, 4);
+            Grid.SetColumn(data, 6);
             grid.Children.Add(data);
         }
 
         if (DashboardPrefs.GameMode)
         {
             var tags = BuildAccountTags(account);
-            Grid.SetColumn(tags, 5);
+            Grid.SetColumn(tags, 7);
             grid.Children.Add(tags);
         }
 
@@ -773,7 +1392,7 @@ public sealed partial class DashboardView : UserControl
             Vault.Save();
             Reload();
         };
-        Grid.SetColumn(star, 6);
+        Grid.SetColumn(star, 7);
         grid.Children.Add(star);
 
         var row = new Border
@@ -800,7 +1419,24 @@ public sealed partial class DashboardView : UserControl
             if (_selected.Contains(account.Id)) return;
             row.Background = account.Favorite ? FavoriteBrush() : new SolidColorBrush(Colors.Transparent);
         };
+        row.PointerReleased += (s, e) =>
+        {
+            var point = e.GetCurrentPoint(row);
+            if (point.Properties.PointerUpdateKind !=
+                Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased) return;
+            e.Handled = true;
+            ShowAccountMenu(account, row, point.Position);
+        };
         return row;
+    }
+
+    /** Opens the row menu at the pointer; used by both account tables. */
+    void ShowAccountMenu(AccountInfo account, FrameworkElement target, Point position)
+    {
+        CoreHost.Log("row menu requested for " + account.Name);
+        var menu = BuildAccountMenu(account);
+        menu.XamlRoot = target.XamlRoot;
+        menu.ShowAt(target, new FlyoutShowOptions { Position = position });
     }
 
     static readonly SolidColorBrush FavoriteGold = new(Color.FromArgb(0xFF, 0xE8, 0xC4, 0x6A));
@@ -911,7 +1547,7 @@ public sealed partial class DashboardView : UserControl
         if (_selected.Count == 1)
         {
             var acc = Vault.Find(_selected.First());
-            CoreHost.PushStatus(Strings.I.F("dash.selectedOne", acc?.Name ?? "вЂ”"), "idle");
+            CoreHost.PushStatus(Strings.I.F("dash.selectedOne", acc?.Name ?? "—"), "idle");
             return;
         }
         CoreHost.PushStatus(Strings.I.F("dash.selectedMany", _selected.Count), "idle");
@@ -1283,13 +1919,24 @@ public sealed partial class DashboardView : UserControl
         if (_selected.Count != 1) return;
         var acc = Vault.Find(_selected.First());
         if (acc == null) return;
+        await RefreshAccountAsync(acc);
+    }
 
+    /** Validates the cookie and re-fetches the avatar, from a button or the row menu. */
+    async Task RefreshAccountAsync(AccountInfo acc)
+    {
         Status(Strings.I.F("dash.checking", acc.Name), "busy");
         var v = await Task.Run(() => Roblox.ValidateCookie(acc.Cookie));
         acc.DataOk = v.ok;
         acc.LastUpdated = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+
+        // Give the avatar a chance to refresh too (the user may have changed it).
+        AvatarCatalog.Invalidate(acc);
+        _avatarAttempted.Remove(acc.UserId);
+
         Vault.Save();
         Reload();
+        if (_openGameId != null) ReloadGameAccounts();
         Status(v.ok
             ? Strings.I.F("dash.dataFresh", acc.Name)
             : Strings.I.F("dash.dataExpired", acc.Name),
@@ -1406,7 +2053,7 @@ public sealed partial class DashboardView : UserControl
         var ids = _selected.ToArray();
         try
         {
-            var names = ids.Select(id => Vault.Find(id)?.Name ?? "вЂ”").ToList();
+            var names = ids.Select(id => Vault.Find(id)?.Name ?? "—").ToList();
             var dialog = new DeleteAccountWindow(names);
             if (!await dialog.ShowAsync()) return;
 
@@ -1442,7 +2089,7 @@ public sealed partial class DashboardView : UserControl
         bool wasEnabled = _gameMode;
         _gameMode = enabled;
         DashTabs.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        TagFilterButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        TagFilterButton.Visibility = Visibility.Visible;
         ApplyColumnVisibility();
 
         if (!enabled)
@@ -1849,6 +2496,9 @@ public sealed partial class DashboardView : UserControl
         GameDetailId.Text = Strings.I.F("dash.gameId", game.PlaceId);
         GamePanelTitle.Text = game.Name;
         GamePanelId.Text = Strings.I.F("dash.gameId", game.PlaceId);
+        GamePrivateLinkBox.Text = game.PrivateLink ?? "";
+        GamePrivateLinkBox.SelectionStart = 0;
+        SetPrivateEditing(false);
 
         var icon = GameCatalog.ArtPath(game.IconFile) ?? GameCatalog.ArtPath(game.BannerFile);
         bool hasArt = !string.IsNullOrEmpty(icon) && File.Exists(icon);
@@ -1879,6 +2529,7 @@ public sealed partial class DashboardView : UserControl
     /** Mirrors the main table header: optional columns follow Settings. */
     void ApplyGameColumnVisibility()
     {
+        ApplyFixedColumn(GameColAvatarWidth, GameColAvatar, DashboardPrefs.ShowAvatar, 40);
         ApplyColumn(GameColStatusWidth, GameHeaderStatus, DashboardPrefs.ShowStatus, 16);
         ApplyColumn(GameColLastWidth, GameHeaderLast, DashboardPrefs.ShowLast, 25);
         ApplyColumn(GameColDataWidth, GameHeaderData, DashboardPrefs.ShowData, 25);
@@ -1917,6 +2568,7 @@ public sealed partial class DashboardView : UserControl
         GamePanelCount.Text = Strings.I.F("dash.gameAccountsCount", accounts.Count);
 
         UpdateGameControls();
+        EnsureAvatars(accounts);
     }
 
     List<AccountInfo> BuildGameView(List<AccountInfo> all)
@@ -1925,8 +2577,7 @@ public sealed partial class DashboardView : UserControl
         var result = new List<AccountInfo>();
 
         if (!string.IsNullOrEmpty(query))
-            all = all.Where(a =>
-                (a.Name ?? "").Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            all = all.Where(a => MatchesQuery(a, query)).ToList();
 
         result.AddRange(ApplyGameSort(all.Where(a => a.Favorite)));
         result.AddRange(ApplyGameSort(all.Where(a => !a.Favorite)));
@@ -2059,7 +2710,8 @@ public sealed partial class DashboardView : UserControl
         GameUnbindButton.IsEnabled = _gameAccountSelected.Count > 0;
         bool canConnect = _gameAccountSelected.Count == 1;
         GameConnectButton.IsEnabled = canConnect;
-        GameConnectHint.Text = Strings.I[canConnect ? "dash.gameConnectHint" : "dash.gameConnectChoose"];
+        ToolTipService.SetToolTip(GameConnectButton,
+            Strings.I[canConnect ? "dash.gameConnectHint" : "dash.gameConnectChoose"]);
     }
 
     FrameworkElement BuildGameRow(AccountInfo account, int index, GameEntry game)
@@ -2069,6 +2721,10 @@ public sealed partial class DashboardView : UserControl
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = DashboardPrefs.ShowAvatar ? new GridLength(40) : new GridLength(0),
+        });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
@@ -2109,16 +2765,15 @@ public sealed partial class DashboardView : UserControl
         Grid.SetColumn(box, 0);
         grid.Children.Add(box);
 
-        var name = new TextBlock
+        if (DashboardPrefs.ShowAvatar)
         {
-            Text = string.IsNullOrEmpty(account.Name) ? "вЂ”" : account.Name,
-            Foreground = TextBrush,
-            FontSize = 13.5,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 0, 10, 0),
-        };
-        Grid.SetColumn(name, 1);
+            var avatar = BuildAccountAvatar(account);
+            Grid.SetColumn(avatar, 1);
+            grid.Children.Add(avatar);
+        }
+
+        var name = BuildAccountName(account);
+        Grid.SetColumn(name, 2);
         grid.Children.Add(name);
 
         if (DashboardPrefs.ShowStatus)
@@ -2144,7 +2799,7 @@ public sealed partial class DashboardView : UserControl
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            Grid.SetColumn(status, 2);
+            Grid.SetColumn(status, 3);
             grid.Children.Add(status);
         }
 
@@ -2152,14 +2807,14 @@ public sealed partial class DashboardView : UserControl
         {
             var last = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "вЂ”" : account.LastOnline,
+                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
                 Foreground = MutedBrush,
                 FontSize = 13.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 0, 10, 0),
             };
-            Grid.SetColumn(last, 3);
+            Grid.SetColumn(last, 4);
             grid.Children.Add(last);
         }
 
@@ -2174,14 +2829,14 @@ public sealed partial class DashboardView : UserControl
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 0, 10, 0),
             };
-            Grid.SetColumn(data, 4);
+            Grid.SetColumn(data, 5);
             grid.Children.Add(data);
         }
 
         // Game tag column: the same 4-character badge as elsewhere.
         var chip = TagBadge.Create(game);
         chip.Margin = new Thickness(0, 0, 10, 0);
-        Grid.SetColumn(chip, 5);
+        Grid.SetColumn(chip, 6);
         grid.Children.Add(chip);
 
         // Favourite: star in the last column.
@@ -2209,7 +2864,7 @@ public sealed partial class DashboardView : UserControl
             Reload();
             ReloadGameAccounts();
         };
-        Grid.SetColumn(star, 6);
+        Grid.SetColumn(star, 7);
         grid.Children.Add(star);
 
         var row = new Border
@@ -2237,6 +2892,14 @@ public sealed partial class DashboardView : UserControl
             if (_gameAccountSelected.Contains(account.Id)) return;
             row.Background = account.Favorite ? FavoriteBrush() : new SolidColorBrush(Colors.Transparent);
         };
+        row.PointerReleased += (s, e) =>
+        {
+            var point = e.GetCurrentPoint(row);
+            if (point.Properties.PointerUpdateKind !=
+                Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased) return;
+            e.Handled = true;
+            ShowAccountMenu(account, row, point.Position);
+        };
         return row;
     }
 
@@ -2247,7 +2910,7 @@ public sealed partial class DashboardView : UserControl
         if (game == null) return;
 
         var ids = _gameAccountSelected.ToArray();
-        var names = ids.Select(id => Vault.Find(id)?.Name ?? "вЂ”").ToList();
+        var names = ids.Select(id => Vault.Find(id)?.Name ?? "—").ToList();
         var s = Strings.I;
         var confirm = new ConfirmWindow(
             s["dash.gameUnbindHeading"],
@@ -2299,6 +2962,146 @@ public sealed partial class DashboardView : UserControl
         if (total > 0) Status(Strings.I.F("dash.gameTaggedMany", total), "success");
         ReloadGameAccounts();
         ReloadGames();
+    }
+
+    /* ---------- private server ---------- */
+
+    bool PrivateEditing => !GamePrivateLinkBox.IsReadOnly;
+
+    void SetPrivateEditing(bool editing)
+    {
+        GamePrivateLinkBox.IsReadOnly = !editing;
+        GamePrivateEditIcon.Glyph = editing ? "\uE73E" : "\uE70F";
+        ToolTipService.SetToolTip(GamePrivateEditButton,
+            Strings.I[editing ? "dash.gamePrivateSave" : "dash.gamePrivateEdit"]);
+
+        if (!editing) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            GamePrivateLinkBox.Focus(FocusState.Programmatic);
+            GamePrivateLinkBox.SelectAll();
+        });
+    }
+
+    void UpdatePrivateLinkUi()
+    {
+        ToolTipService.SetToolTip(GamePrivateJoinButton, Strings.I["dash.gamePrivateJoin"]);
+        ToolTipService.SetToolTip(GamePrivateInfo, Strings.I["dash.gamePrivateHint"]);
+        if (GamePrivateEditIcon != null && !PrivateEditing)
+            ToolTipService.SetToolTip(GamePrivateEditButton, Strings.I["dash.gamePrivateEdit"]);
+    }
+
+    void OnTogglePrivateLinkEdit(object sender, RoutedEventArgs e)
+    {
+        if (!PrivateEditing)
+        {
+            SetPrivateEditing(true);
+            return;
+        }
+        SavePrivateLink(notify: true);
+        SetPrivateEditing(false);
+    }
+
+    void OnPrivateLinkKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            SavePrivateLink(notify: true);
+            SetPrivateEditing(false);
+        }
+        else if (e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+            GamePrivateLinkBox.Text = game?.PrivateLink ?? "";
+            SetPrivateEditing(false);
+        }
+    }
+
+    void OnPrivateLinkLostFocus(object sender, RoutedEventArgs e)
+    {
+        // Keep the edit state: the pencil click that caused this focus loss
+        // still has to close the editor itself.
+        if (PrivateEditing) SavePrivateLink(notify: false);
+    }
+
+    void SavePrivateLink(bool notify)
+    {
+        var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+        if (game == null) return;
+        var link = (GamePrivateLinkBox.Text ?? "").Trim();
+        if (game.PrivateLink == link) return;
+        game.PrivateLink = link;
+        Vault.Save();
+        if (notify) Status(Strings.I["dash.gamePrivateSaved"], "success");
+    }
+
+    async void OnJoinPrivate(object sender, RoutedEventArgs e)
+    {
+        var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
+        if (game == null) return;
+
+        var link = (GamePrivateLinkBox.Text ?? "").Trim();
+        if (link.Length == 0)
+        {
+            Status(Strings.I["dash.gamePrivateNeedLink"], "danger");
+            SetPrivateEditing(true);
+            return;
+        }
+
+        var code = GameCatalog.ParsePrivateCode(link);
+        if (string.IsNullOrEmpty(code))
+        {
+            Status(Strings.I["dash.gamePrivateBadLink"], "danger");
+            SetPrivateEditing(true);
+            return;
+        }
+
+        var linkedPlace = GameCatalog.PlaceIdInLink(link);
+        if (!string.IsNullOrEmpty(linkedPlace) && linkedPlace != game.PlaceId)
+        {
+            Status(Strings.I["dash.gamePrivateOtherGame"], "danger");
+            return;
+        }
+
+        // Persist the link as soon as it is used.
+        game.PrivateLink = link;
+        Vault.Save();
+        if (PrivateEditing) SetPrivateEditing(false);
+
+        var account = _gameAccountSelected.Count == 1
+            ? Vault.AccountsForGame(game.PlaceId).FirstOrDefault(a => a.Id == _gameAccountSelected.First())
+            : null;
+        if (account == null)
+        {
+            Status(Strings.I["dash.gameNeedAccount"], "danger");
+            return;
+        }
+
+        try
+        {
+            Status(Strings.I.F("dash.gamePrivateJoining", account.Name, game.Name), "busy");
+            await Task.Run(() =>
+            {
+                var delay = Math.Clamp(Vault.Settings.JoinDelayMs, 0, 30000);
+                if (delay > 0) Thread.Sleep(delay);
+
+                Roblox.Launch(account, game.PlaceId, code, null, homeMode: false);
+                account.LastPlaceId = game.PlaceId;
+                account.LastJobId = null;
+                account.LastGameName = game.Name;
+                account.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                Roblox.RegisterLaunch(account);
+            });
+            Status(Strings.I.F("dash.launching", account.Name, game.Name), "success");
+            Reload();
+            ReloadGameAccounts();
+        }
+        catch (Exception ex)
+        {
+            Status(Strings.I["dash.launchError"] + ex.Message, "danger");
+        }
     }
 
     async void OnGameConnect(object sender, RoutedEventArgs e)

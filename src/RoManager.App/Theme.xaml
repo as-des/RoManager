@@ -980,14 +980,16 @@
                                               HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Auto"
                                               VerticalScrollBarVisibility="Hidden" VerticalScrollMode="Auto"
                                               IsTabStop="False" ZoomMode="Disabled" />
-                                <ContentControl x:Name="PlaceholderTextContentPresenter"
-                                                Foreground="{StaticResource AppMuted2}"
-                                                Margin="{TemplateBinding BorderThickness}"
-                                                Padding="{TemplateBinding Padding}"
-                                                IsTabStop="False" IsHitTestVisible="False"
-                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                Content="{TemplateBinding PlaceholderText}" />
+                                <ContentPresenter x:Name="PlaceholderTextContentPresenter"
+                                                  Foreground="{StaticResource AppMuted2}"
+                                                  Margin="{TemplateBinding BorderThickness}"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  IsHitTestVisible="False"
+                                                  TextWrapping="NoWrap"
+                                                  MaxLines="1"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Stretch"
+                                                  Content="{TemplateBinding PlaceholderText}" />
                             </Grid>
                         </Border>
                     </Grid>
@@ -1035,14 +1037,16 @@
                                               HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Auto"
                                               VerticalScrollBarVisibility="Hidden" VerticalScrollMode="Auto"
                                               IsTabStop="False" ZoomMode="Disabled" />
-                                <ContentControl x:Name="PlaceholderTextContentPresenter"
-                                                Foreground="{StaticResource AppMuted2}"
-                                                Margin="{TemplateBinding BorderThickness}"
-                                                Padding="{TemplateBinding Padding}"
-                                                IsTabStop="False" IsHitTestVisible="False"
-                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                Content="{TemplateBinding PlaceholderText}" />
+                                <ContentPresenter x:Name="PlaceholderTextContentPresenter"
+                                                  Foreground="{StaticResource AppMuted2}"
+                                                  Margin="{TemplateBinding BorderThickness}"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  IsHitTestVisible="False"
+                                                  TextWrapping="NoWrap"
+                                                  MaxLines="1"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Stretch"
+                                                  Content="{TemplateBinding PlaceholderText}" />
                             </Grid>
                         </Border>
                     </Grid>

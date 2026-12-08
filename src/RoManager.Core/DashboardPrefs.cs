@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace RoManager.Core;
@@ -13,8 +14,22 @@ public static class DashboardPrefs
     public static bool ShowStatus { get; private set; } = true;
     public static bool ShowLast { get; private set; } = true;
     public static bool ShowData { get; private set; } = true;
+    /** Shows the account avatar column. */
+    public static bool ShowAvatar { get; private set; } = true;
     /** Shows the Games tab on the dashboard. */
     public static bool GameMode { get; private set; }
+
+    /* Pixel widths of the resizable columns. The name column uses the space
+       that is left, so resizing one column never moves another one. */
+    public static double WidthLabels { get; private set; } = 95;
+    public static double WidthStatus { get; private set; } = 95;
+    public static double WidthLast { get; private set; } = 130;
+    public static double WidthData { get; private set; } = 90;
+    public static double WidthTags { get; private set; } = 50;
+
+    public const double MinColumnWidth = 48;
+    /** Older builds stored star weights; anything below this is migrated. */
+    public const double MinStoredWidth = 48;
 
     /** Raised after the visible columns or the games mode changed. */
     public static event Action Changed;
@@ -37,28 +52,74 @@ public static class DashboardPrefs
             if (root.TryGetProperty("showData", out var data) &&
                 (data.ValueKind == JsonValueKind.True || data.ValueKind == JsonValueKind.False))
                 ShowData = data.GetBoolean();
+            if (root.TryGetProperty("showAvatar", out var avatar) &&
+                (avatar.ValueKind == JsonValueKind.True || avatar.ValueKind == JsonValueKind.False))
+                ShowAvatar = avatar.GetBoolean();
             if (root.TryGetProperty("gameMode", out var games) &&
                 (games.ValueKind == JsonValueKind.True || games.ValueKind == JsonValueKind.False))
                 GameMode = games.GetBoolean();
+
+            WidthLabels = ReadWidth(root, "wLabels", WidthLabels);
+            WidthStatus = ReadWidth(root, "wStatus", WidthStatus);
+            WidthLast = ReadWidth(root, "wLast", WidthLast);
+            WidthData = ReadWidth(root, "wData", WidthData);
+            WidthTags = ReadWidth(root, "wTags", WidthTags);
         }
         catch { /* corrupted file: use defaults */ }
     }
 
-    public static void Save(bool showStatus, bool showLast, bool showData, bool gameMode)
+    static double ReadWidth(JsonElement root, string name, double fallback)
+    {
+        if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+            return fallback;
+        var width = value.GetDouble();
+        /* Star weights from older builds are tiny numbers, so they are replaced
+           by the pixel defaults above. */
+        return double.IsFinite(width) && width >= MinStoredWidth ? width : fallback;
+    }
+
+    public static void Save(bool showStatus, bool showLast, bool showData, bool showAvatar, bool gameMode)
     {
         ShowStatus = showStatus;
         ShowLast = showLast;
         ShowData = showData;
+        ShowAvatar = showAvatar;
         GameMode = gameMode;
+        Write();
+        Changed?.Invoke();
+    }
+
+    /** Persists new column widths without touching the visibility switches. */
+    public static void SaveWidths(double labels, double status, double last,
+        double data, double tags)
+    {
+        WidthLabels = Math.Max(MinColumnWidth, labels);
+        WidthStatus = Math.Max(MinColumnWidth, status);
+        WidthLast = Math.Max(MinColumnWidth, last);
+        WidthData = Math.Max(MinColumnWidth, data);
+        WidthTags = Math.Max(MinColumnWidth, tags);
+        Write();
+    }
+
+    static void Write()
+    {
+        static string Num(double value) =>
+            value.ToString("0.###", CultureInfo.InvariantCulture);
+
         try
         {
             File.WriteAllText(FilePath,
-                "{\"showStatus\":" + (showStatus ? "true" : "false") +
-                ",\"showLast\":" + (showLast ? "true" : "false") +
-                ",\"showData\":" + (showData ? "true" : "false") +
-                ",\"gameMode\":" + (gameMode ? "true" : "false") + "}");
+                "{\"showStatus\":" + (ShowStatus ? "true" : "false") +
+                ",\"showLast\":" + (ShowLast ? "true" : "false") +
+                ",\"showData\":" + (ShowData ? "true" : "false") +
+                ",\"showAvatar\":" + (ShowAvatar ? "true" : "false") +
+                ",\"gameMode\":" + (GameMode ? "true" : "false") +
+                ",\"wLabels\":" + Num(WidthLabels) +
+                ",\"wStatus\":" + Num(WidthStatus) +
+                ",\"wLast\":" + Num(WidthLast) +
+                ",\"wData\":" + Num(WidthData) +
+                ",\"wTags\":" + Num(WidthTags) + "}");
         }
         catch { }
-        Changed?.Invoke();
     }
 }

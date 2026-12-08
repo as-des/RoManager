@@ -82,64 +82,87 @@
 
                     <!-- The table header is narrower than the rows by the scrollbar width (calc(100% - 8px)).
                          Left/right insets match the row Padding; otherwise the columns drift. -->
-                    <Grid Grid.Row="2" Margin="0,0,16,0" Padding="12,0,10,0"
+                    <Grid x:Name="AccountsHeaderGrid" Grid.Row="2" Margin="0,0,16,0" Padding="12,0,10,0"
                           BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="40" />
-                            <ColumnDefinition Width="34*" />
-                            <ColumnDefinition x:Name="ColStatusWidth" Width="16*" />
-                            <ColumnDefinition x:Name="ColLastWidth" Width="25*" />
-                            <ColumnDefinition x:Name="ColDataWidth" Width="25*" />
-                            <ColumnDefinition x:Name="ColTagsWidth" Width="10*" />
+                            <ColumnDefinition x:Name="ColAvatarWidth" Width="40" />
+                            <ColumnDefinition x:Name="ColNameWidth" Width="*" MinWidth="130" />
+                            <ColumnDefinition x:Name="ColLabelsWidth" Width="95" />
+                            <ColumnDefinition x:Name="ColStatusWidth" Width="95" />
+                            <ColumnDefinition x:Name="ColLastWidth" Width="130" />
+                            <ColumnDefinition x:Name="ColDataWidth" Width="90" />
+                            <ColumnDefinition x:Name="ColTagsWidth" Width="50" />
                             <ColumnDefinition Width="34" />
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="1" Background="Transparent" Padding="0,0,10,12"
+                        <FontIcon x:Name="ColAvatarIcon" Grid.Column="1" Glyph="&#xE91B;"
+                                  FontSize="13" Foreground="{StaticResource AppMuted}"
+                                  VerticalAlignment="Top" Margin="0,1,0,12" />
+
+                        <Border x:Name="HeaderName" Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortName">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="ColAccount" Style="{StaticResource AppCaption}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE77B;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Center" />
                                 <FontIcon x:Name="SortNameIcon" Glyph="&#xE70E;" FontSize="9"
                                           Visibility="Collapsed" VerticalAlignment="Center"
                                           Foreground="{StaticResource AppMuted2}" />
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderStatus" Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderLabels" Grid.Column="3" Background="Transparent"
+                                Padding="0,0,10,12">
+                            <FontIcon x:Name="ColLabelsIcon" Glyph="&#xE8EC;" FontSize="13"
+                                      Foreground="{StaticResource AppMuted}"
+                                      VerticalAlignment="Center" />
+                        </Border>
+
+                        <Border x:Name="HeaderStatus" Grid.Column="4" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortStatus">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="ColStatus" Style="{StaticResource AppCaption}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE930;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Center" />
                                 <FontIcon x:Name="SortStatusIcon" Glyph="&#xE70E;" FontSize="9"
                                           Visibility="Collapsed" VerticalAlignment="Center"
                                           Foreground="{StaticResource AppMuted2}" />
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderLast" Grid.Column="3" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderLast" Grid.Column="5" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortLast">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="ColLast" Style="{StaticResource AppCaption}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE823;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Center" />
                                 <FontIcon x:Name="SortLastIcon" Glyph="&#xE70E;" FontSize="9"
                                           Visibility="Collapsed" VerticalAlignment="Center"
                                           Foreground="{StaticResource AppMuted2}" />
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderData" Grid.Column="4" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderData" Grid.Column="6" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortData">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="ColData" Style="{StaticResource AppCaption}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE8A5;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Center" />
                                 <FontIcon x:Name="SortDataIcon" Glyph="&#xE70E;" FontSize="9"
                                           Visibility="Collapsed" VerticalAlignment="Center"
                                           Foreground="{StaticResource AppMuted2}" />
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderTags" Grid.Column="5" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderTags" Grid.Column="7" Background="Transparent" Padding="0,0,10,12"
                                 Visibility="Collapsed">
-                            <TextBlock x:Name="ColTags" Style="{StaticResource AppCaption}" />
+                            <FontIcon x:Name="ColTagsIcon" Glyph="&#xE7FC;" FontSize="13"
+                                      Foreground="{StaticResource AppMuted}"
+                                      VerticalAlignment="Center" />
                         </Border>
 
-                        <FontIcon Grid.Column="6" Glyph="&#xE734;" FontSize="13"
+                        <FontIcon Grid.Column="8" Glyph="&#xE734;" FontSize="13"
                                   Foreground="{StaticResource AppMuted}"
                                   HorizontalAlignment="Center" VerticalAlignment="Center"
                                   Margin="0,0,0,12" />
@@ -389,6 +412,7 @@
                                   BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="40" />
+                                    <ColumnDefinition x:Name="GameColAvatarWidth" Width="40" />
                                     <ColumnDefinition Width="34*" />
                                     <ColumnDefinition x:Name="GameColStatusWidth" Width="16*" />
                                     <ColumnDefinition x:Name="GameColLastWidth" Width="25*" />
@@ -403,51 +427,63 @@
                                         Margin="0,0,0,12" Background="Transparent"
                                         Tapped="OnToggleGameAll" />
 
-                                <Border Grid.Column="1" Background="Transparent" Padding="0,0,10,12"
+                                <FontIcon x:Name="GameColAvatar" Grid.Column="1" Glyph="&#xE91B;"
+                                          FontSize="13" Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Top" Margin="0,1,0,12" />
+
+                                <Border x:Name="GameHeaderName" Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
                                         Tapped="OnGameSortName">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock x:Name="GameColAccount" Style="{StaticResource AppCaption}" />
+                                        <FontIcon Glyph="&#xE77B;" FontSize="13"
+                                                  Foreground="{StaticResource AppMuted}"
+                                                  VerticalAlignment="Center" />
                                         <FontIcon x:Name="GameSortNameIcon" Glyph="&#xE70E;" FontSize="9"
                                                   Visibility="Collapsed" VerticalAlignment="Center"
                                                   Foreground="{StaticResource AppMuted2}" />
                                     </StackPanel>
                                 </Border>
 
-                                <Border x:Name="GameHeaderStatus" Grid.Column="2" Background="Transparent"
+                                <Border x:Name="GameHeaderStatus" Grid.Column="3" Background="Transparent"
                                         Padding="0,0,10,12" Tapped="OnGameSortStatus">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock x:Name="GameColStatus" Style="{StaticResource AppCaption}" />
+                                        <FontIcon Glyph="&#xE930;" FontSize="13"
+                                                  Foreground="{StaticResource AppMuted}"
+                                                  VerticalAlignment="Center" />
                                         <FontIcon x:Name="GameSortStatusIcon" Glyph="&#xE70E;" FontSize="9"
                                                   Visibility="Collapsed" VerticalAlignment="Center"
                                                   Foreground="{StaticResource AppMuted2}" />
                                     </StackPanel>
                                 </Border>
 
-                                <Border x:Name="GameHeaderLast" Grid.Column="3" Background="Transparent"
+                                <Border x:Name="GameHeaderLast" Grid.Column="4" Background="Transparent"
                                         Padding="0,0,10,12" Tapped="OnGameSortLast">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock x:Name="GameColLast" Style="{StaticResource AppCaption}" />
+                                        <FontIcon Glyph="&#xE823;" FontSize="13"
+                                                  Foreground="{StaticResource AppMuted}"
+                                                  VerticalAlignment="Center" />
                                         <FontIcon x:Name="GameSortLastIcon" Glyph="&#xE70E;" FontSize="9"
                                                   Visibility="Collapsed" VerticalAlignment="Center"
                                                   Foreground="{StaticResource AppMuted2}" />
                                     </StackPanel>
                                 </Border>
 
-                                <Border x:Name="GameHeaderData" Grid.Column="4" Background="Transparent"
+                                <Border x:Name="GameHeaderData" Grid.Column="5" Background="Transparent"
                                         Padding="0,0,10,12" Tapped="OnGameSortData">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <TextBlock x:Name="GameColData" Style="{StaticResource AppCaption}" />
+                                        <FontIcon Glyph="&#xE8A5;" FontSize="13"
+                                                  Foreground="{StaticResource AppMuted}"
+                                                  VerticalAlignment="Center" />
                                         <FontIcon x:Name="GameSortDataIcon" Glyph="&#xE70E;" FontSize="9"
                                                   Visibility="Collapsed" VerticalAlignment="Center"
                                                   Foreground="{StaticResource AppMuted2}" />
                                     </StackPanel>
                                 </Border>
 
-                                <TextBlock x:Name="GameColTag" Grid.Column="5" Style="{StaticResource AppCaption}"
-                                           VerticalAlignment="Top" Padding="0,0,10,12"
-                                           TextTrimming="CharacterEllipsis" />
+                                <FontIcon x:Name="GameColTag" Grid.Column="6" Glyph="&#xE7FC;"
+                                          FontSize="13" Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Top" Margin="0,1,0,12" />
 
-                                <FontIcon Grid.Column="6" Glyph="&#xE734;" FontSize="13"
+                                <FontIcon Grid.Column="7" Glyph="&#xE734;" FontSize="13"
                                           Foreground="{StaticResource AppMuted}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Margin="0,0,0,12" />
@@ -473,7 +509,9 @@
                     </controls:GlassSurface>
 
                     <!-- Game info, actions and connect, like the dashboard sidebar -->
-                    <StackPanel Grid.Column="1" Spacing="16">
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="16">
                         <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
                             <StackPanel>
                                 <Grid ColumnSpacing="12" Margin="0,0,0,14">
@@ -529,25 +567,57 @@
                                         <FontIcon Glyph="&#xE74D;" FontSize="17" />
                                     </Button>
                                 </Grid>
-                            </StackPanel>
-                        </controls:GlassSurface>
 
-                        <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
-                            <StackPanel>
-                                <TextBlock x:Name="GameConnectTitle" Style="{StaticResource AppPanelTitle}" />
-                                <TextBlock x:Name="GameConnectHint" Style="{StaticResource AppRowHint}"
-                                           TextWrapping="Wrap" Margin="0,0,0,12" />
                                 <Button x:Name="GameConnectButton" Style="{StaticResource AppPrimaryButton}"
-                                        Height="44" HorizontalAlignment="Stretch"
+                                        Height="44" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center" Click="OnGameConnect">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <FontIcon Glyph="&#xE768;" FontSize="15" />
                                         <TextBlock x:Name="GameConnectText" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
+
+                                <StackPanel Margin="0,18,0,0" Spacing="7">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock x:Name="GamePrivateTitle" Style="{StaticResource AppRowTitle}"
+                                                   VerticalAlignment="Center" />
+                                        <Border x:Name="GamePrivateInfo" Width="16" Height="16"
+                                                CornerRadius="8" Background="#1AFFFFFF"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="i" FontSize="10" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AppMuted}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                    </StackPanel>
+
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="GamePrivateLinkBox" Style="{StaticResource AppTextBox}"
+                                                 Height="36" Padding="10,7" FontSize="12.5" IsReadOnly="True"
+                                                 TextAlignment="Left" HorizontalContentAlignment="Left"
+                                                 VerticalContentAlignment="Center"
+                                                 KeyDown="OnPrivateLinkKeyDown" LostFocus="OnPrivateLinkLostFocus" />
+                                        <Button x:Name="GamePrivateEditButton" Grid.Column="1"
+                                                Style="{StaticResource AppOverlayButton}"
+                                                Width="36" Height="36" Click="OnTogglePrivateLinkEdit">
+                                            <FontIcon x:Name="GamePrivateEditIcon" Glyph="&#xE70F;" FontSize="15" />
+                                        </Button>
+                                        <Button x:Name="GamePrivateJoinButton" Grid.Column="2"
+                                                Style="{StaticResource AppIconButton}"
+                                                Width="36" Height="36" Click="OnJoinPrivate">
+                                            <FontIcon Glyph="&#xE768;" FontSize="15" />
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
                         </controls:GlassSurface>
                     </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Grid>
         </Grid>

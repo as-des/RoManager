@@ -320,26 +320,42 @@ public sealed partial class MainWindow : Window
         {
             var entry = ChangelogData.Entries[i];
 
-            var section = new StackPanel { Spacing = 12 };
+            var section = new StackPanel { Spacing = 14 };
 
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            var head = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             head.Children.Add(new TextBlock
             {
                 Text = "v" + entry.Version,
                 Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)),
-                FontSize = 15.5,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["AppFont"],
+                FontSize = 21,
+                FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
             });
-            head.Children.Add(new TextBlock
+            head.Children.Add(new Border
             {
-                Text = en ? entry.DateEn : entry.DateRu,
-                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x8A, 0x92, 0xA2)),
-                FontSize = 12.5,
-                VerticalAlignment = VerticalAlignment.Bottom,
+                Background = new SolidColorBrush(Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(9, 3, 9, 4),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = en ? entry.DateEn : entry.DateRu,
+                    Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x9A, 0xA2, 0xB2)),
+                    FontSize = 12.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
             });
             section.Children.Add(head);
 
-            var list = new StackPanel { Spacing = 10 };
+            var list = new StackPanel { Spacing = 11 };
             foreach (var change in en ? entry.ChangesEn : entry.ChangesRu)
             {
                 var row = new Grid();
@@ -348,18 +364,18 @@ public sealed partial class MainWindow : Window
 
                 row.Children.Add(new TextBlock
                 {
-                    Text = "вЂ”",
-                    Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x6B, 0x72, 0x80)),
-                    FontSize = 13.5,
-                    Margin = new Thickness(0, 0, 8, 0),
+                    Text = "—",
+                    Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x7A, 0x82, 0x90)),
+                    FontSize = 14.5,
+                    Margin = new Thickness(0, 0, 9, 0),
                 });
 
                 var body = new TextBlock
                 {
                     Text = change,
-                    Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xC2, 0xC8, 0xD4)),
-                    FontSize = 13.5,
-                    LineHeight = 23,
+                    Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xC8, 0xCE, 0xDA)),
+                    FontSize = 14.5,
+                    LineHeight = 24,
                     TextWrapping = TextWrapping.Wrap,
                 };
                 Grid.SetColumn(body, 1);

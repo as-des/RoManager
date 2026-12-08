@@ -87,6 +87,32 @@
                         </StackPanel>
                     </ContentControl>
 
+                    <TextBlock x:Name="LabelsTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
+                    <ContentControl x:Name="LabelsSection" HorizontalContentAlignment="Stretch">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="LabelsHint" Style="{StaticResource AppRowHint}"
+                                       TextWrapping="Wrap" />
+                            <StackPanel x:Name="LabelsList" Spacing="6" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="LabelInput" Style="{StaticResource AppTextBox}"
+                                         Height="36" MaxLength="7" KeyDown="OnLabelKeyDown" />
+                                <Button x:Name="LabelAddButton" Grid.Column="1"
+                                        Style="{StaticResource AppSecondaryButton}"
+                                        Padding="14,8" Click="OnAddLabel">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                                        <TextBlock x:Name="LabelAddText" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="LabelStatus" Style="{StaticResource AppRowHint}" />
+                        </StackPanel>
+                    </ContentControl>
+
                     <TextBlock x:Name="DebugTitle" Style="{StaticResource AppSectionTitle}" Margin="0,20,0,12" />
                     <ContentControl x:Name="DebugSection" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="8">
@@ -178,6 +204,8 @@
                         <CheckBox x:Name="ShowLastColumnCheck" Style="{StaticResource AppCheckBox}"
                                   Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
                         <CheckBox x:Name="ShowDataColumnCheck" Style="{StaticResource AppCheckBox}"
+                                  Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
+                        <CheckBox x:Name="ShowAvatarColumnCheck" Style="{StaticResource AppCheckBox}"
                                   Checked="OnColumnToggled" Unchecked="OnColumnToggled" />
                     </StackPanel>
                     <TextBlock x:Name="ColumnsHint" Style="{StaticResource AppRowHint}"

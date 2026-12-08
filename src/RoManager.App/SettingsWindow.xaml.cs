@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using RoManager.Core;
 using Windows.Graphics;
@@ -126,7 +127,14 @@ public sealed partial class SettingsWindow : Window
         ShowStatusColumnCheck.Content = s["settings.colStatus"];
         ShowLastColumnCheck.Content = s["settings.colLast"];
         ShowDataColumnCheck.Content = s["settings.colData"];
+        ShowAvatarColumnCheck.Content = s["settings.colAvatar"];
         ColumnsHint.Text = s["settings.columnsHint"];
+
+        LabelsTitle.Text = s["settings.labelsTitle"].ToUpperInvariant();
+        LabelsHint.Text = s["settings.labelsHint"];
+        LabelInput.PlaceholderText = s["settings.labelPlaceholder"];
+        LabelAddText.Text = s["settings.labelAdd"];
+        RebuildLabels();
 
         ManagerSessionTitle.Text = s["settings.managerSession"].ToUpperInvariant();
         SaveSessionCheck.Content = s["settings.saveSession"];
@@ -285,7 +293,7 @@ public sealed partial class SettingsWindow : Window
         LockBanner.Visibility = _unlocked ? Visibility.Collapsed : Visibility.Visible;
 
         // Interface and background settings are always available; Roblox sections need sign-in.
-        foreach (var section in new UIElement[] { SessionSection, MultiSection, GamesSection, PresenceSection, FpsSection, BrowserSection, DebugSection })
+        foreach (var section in new UIElement[] { SessionSection, MultiSection, GamesSection, LabelsSection, PresenceSection, FpsSection, BrowserSection, DebugSection })
         {
             section.Opacity = _unlocked ? 1 : 0.45;
             section.IsHitTestVisible = _unlocked;
@@ -431,6 +439,7 @@ public sealed partial class SettingsWindow : Window
         ShowStatusColumnCheck.IsChecked = DashboardPrefs.ShowStatus;
         ShowLastColumnCheck.IsChecked = DashboardPrefs.ShowLast;
         ShowDataColumnCheck.IsChecked = DashboardPrefs.ShowData;
+        ShowAvatarColumnCheck.IsChecked = DashboardPrefs.ShowAvatar;
         GameModeCheck.IsChecked = DashboardPrefs.GameMode;
         _loadingColumns = false;
     }
@@ -443,6 +452,7 @@ public sealed partial class SettingsWindow : Window
             ShowStatusColumnCheck.IsChecked == true,
             ShowLastColumnCheck.IsChecked == true,
             ShowDataColumnCheck.IsChecked == true,
+            ShowAvatarColumnCheck.IsChecked == true,
             GameModeCheck.IsChecked == true);
     }
 
@@ -453,7 +463,112 @@ public sealed partial class SettingsWindow : Window
             ShowStatusColumnCheck.IsChecked == true,
             ShowLastColumnCheck.IsChecked == true,
             ShowDataColumnCheck.IsChecked == true,
+            ShowAvatarColumnCheck.IsChecked == true,
             GameModeCheck.IsChecked == true);
+    }
+
+    /* ---------- account labels ---------- */
+
+    void RebuildLabels()
+    {
+        if (LabelsList == null) return;
+        LabelsList.Children.Clear();
+
+        var labels = Vault.Labels;
+        if (labels.Count == 0)
+        {
+            LabelsList.Children.Add(new TextBlock
+            {
+                Text = Strings.I["dash.labelNone"],
+                Style = (Style)Application.Current.Resources["AppRowHint"],
+            });
+            return;
+        }
+
+        foreach (var label in labels.ToList())
+            LabelsList.Children.Add(BuildLabelRow(label));
+    }
+
+    FrameworkElement BuildLabelRow(string label)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        row.Children.Add(new Border
+        {
+            Height = 26,
+            Padding = new Thickness(9, 0, 9, 0),
+            CornerRadius = new CornerRadius(7),
+            Background = new SolidColorBrush(Color.FromArgb(0x2E, Appearance.AccentColor.R,
+                Appearance.AccentColor.G, Appearance.AccentColor.B)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, Appearance.AccentColor.R,
+                Appearance.AccentColor.G, Appearance.AccentColor.B)),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "#" + label,
+                FontSize = 12.5,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0xEE, 0xFF)),
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+
+        var remove = new Button
+        {
+            Style = (Style)Application.Current.Resources["AppDangerIconButton"],
+            Width = 28,
+            Height = 28,
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new FontIcon { Glyph = "\uE74D", FontSize = 12 },
+        };
+        ToolTipService.SetToolTip(remove, Strings.I["settings.labelRemove"]);
+        remove.Click += (_, _) =>
+        {
+            Vault.RemoveLabel(label);
+            LabelStatus.Text = "";
+            RebuildLabels();
+        };
+        row.Children.Add(remove);
+        return row;
+    }
+
+    void OnLabelKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Enter) return;
+        e.Handled = true;
+        AddLabelFromInput();
+    }
+
+    void OnAddLabel(object sender, RoutedEventArgs e) => AddLabelFromInput();
+
+    void AddLabelFromInput()
+    {
+        var s = Strings.I;
+        var raw = (LabelInput.Text ?? "").Trim();
+        var clean = raw.TrimStart('#').Trim();
+        var normalized = Vault.NormalizeLabel(raw);
+
+        if (normalized.Length == 0 || clean.Length > Vault.LabelMaxLength ||
+            normalized != clean)
+        {
+            LabelStatus.Text = s["settings.labelBad"];
+            return;
+        }
+        if (Vault.Labels.Any(l => string.Equals(l, normalized, StringComparison.OrdinalIgnoreCase)))
+        {
+            LabelStatus.Text = s["settings.labelExists"];
+            return;
+        }
+
+        Vault.AddLabel(normalized, out _);
+        LabelInput.Text = "";
+        LabelStatus.Text = "";
+        RebuildLabels();
     }
 
     static int IntFromText(TextBox box, int fallback)
@@ -554,7 +669,7 @@ public sealed partial class SettingsWindow : Window
             UiEvents.RaiseSettingsSaved();
 
             // As in 2.1.0, the window closes 600 ms after saving.
-            var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            var timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(600);
             timer.Tick += (_, _) => { timer.Stop(); Close(); };
             timer.Start();

@@ -34,6 +34,10 @@
 - Keep all your accounts in one list with status, last launch and data freshness.
 - Add accounts in seconds: sign in through a browser window or paste a cookie.
 - **Favourites** are highlighted and always stay at the top of the list.
+- **Avatars** — a toggleable column with the account picture.
+- **Labels** — right-click a row to add a label; the dedicated labels column shows
+  up to two chips and a "+N" counter, with the full list on hover; search and
+  filters match labels too.
 - **Search** by name and **sort** any column — click a header twice to reverse it.
 - Hide the Status, Last launch and Data columns in Settings and restore them later.
 - Multi-select for bulk actions: refresh, copy cookies, delete.
@@ -48,8 +52,12 @@
   tag.
 - Filter the account list by one or more games with the tag filter next to the
   search box.
+- Every account has a private server link; the connect button in the game panel
+  opens that server.
 - Each game page mirrors the main list: same columns, sorting, favourites and
   bulk actions.
+- Column widths are user-adjustable: drag the grip on the left of a column, drag
+  left to widen it; neighbours are never moved.
 
 ### Launching
 - Start the Roblox launcher or a specific experience.
