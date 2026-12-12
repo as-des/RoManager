@@ -125,6 +125,7 @@ public sealed partial class SettingsWindow : Window
 
         ColumnsTitle.Text = s["settings.columns"].ToUpperInvariant();
         ShowStatusColumnCheck.Content = s["settings.colStatus"];
+        ShowActivityColumnCheck.Content = s["settings.colActivity"];
         ShowLastColumnCheck.Content = s["settings.colLast"];
         ShowDataColumnCheck.Content = s["settings.colData"];
         ShowAvatarColumnCheck.Content = s["settings.colAvatar"];
@@ -437,6 +438,7 @@ public sealed partial class SettingsWindow : Window
     {
         _loadingColumns = true;
         ShowStatusColumnCheck.IsChecked = DashboardPrefs.ShowStatus;
+        ShowActivityColumnCheck.IsChecked = DashboardPrefs.ShowActivity;
         ShowLastColumnCheck.IsChecked = DashboardPrefs.ShowLast;
         ShowDataColumnCheck.IsChecked = DashboardPrefs.ShowData;
         ShowAvatarColumnCheck.IsChecked = DashboardPrefs.ShowAvatar;
@@ -450,6 +452,7 @@ public sealed partial class SettingsWindow : Window
         if (_loadingColumns) return;
         DashboardPrefs.Save(
             ShowStatusColumnCheck.IsChecked == true,
+            ShowActivityColumnCheck.IsChecked == true,
             ShowLastColumnCheck.IsChecked == true,
             ShowDataColumnCheck.IsChecked == true,
             ShowAvatarColumnCheck.IsChecked == true,
@@ -461,6 +464,7 @@ public sealed partial class SettingsWindow : Window
         if (_loadingColumns) return;
         DashboardPrefs.Save(
             ShowStatusColumnCheck.IsChecked == true,
+            ShowActivityColumnCheck.IsChecked == true,
             ShowLastColumnCheck.IsChecked == true,
             ShowDataColumnCheck.IsChecked == true,
             ShowAvatarColumnCheck.IsChecked == true,
@@ -473,6 +477,8 @@ public sealed partial class SettingsWindow : Window
     {
         if (LabelsList == null) return;
         LabelsList.Children.Clear();
+        if (LabelsScroll != null && LabelsScroll.IsLoaded)
+            LabelsScroll.ChangeView(null, 0, null, true);
 
         var labels = Vault.Labels;
         if (labels.Count == 0)
@@ -491,40 +497,29 @@ public sealed partial class SettingsWindow : Window
 
     FrameworkElement BuildLabelRow(string label)
     {
-        var row = new StackPanel
+        var text = new TextBlock
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Text = "#" + label,
+            FontSize = 12.5,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0xEE, 0xFF)),
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        row.Children.Add(new Border
-        {
-            Height = 26,
-            Padding = new Thickness(9, 0, 9, 0),
-            CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.FromArgb(0x2E, Appearance.AccentColor.R,
-                Appearance.AccentColor.G, Appearance.AccentColor.B)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, Appearance.AccentColor.R,
-                Appearance.AccentColor.G, Appearance.AccentColor.B)),
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = "#" + label,
-                FontSize = 12.5,
-                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0xEE, 0xFF)),
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        });
-
         var remove = new Button
         {
-            Style = (Style)Application.Current.Resources["AppDangerIconButton"],
-            Width = 28,
-            Height = 28,
+            Style = (Style)Application.Current.Resources["AppOverlayButton"],
+            Width = 22,
+            Height = 22,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
-            Content = new FontIcon { Glyph = "\uE74D", FontSize = 12 },
+            Content = new FontIcon
+            {
+                Glyph = "\uE74D",
+                FontSize = 10,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xB0, 0x6A, 0x6A)),
+            },
         };
         ToolTipService.SetToolTip(remove, Strings.I["settings.labelRemove"]);
         remove.Click += (_, _) =>
@@ -533,8 +528,29 @@ public sealed partial class SettingsWindow : Window
             LabelStatus.Text = "";
             RebuildLabels();
         };
-        row.Children.Add(remove);
-        return row;
+
+        var inner = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        inner.Children.Add(text);
+        inner.Children.Add(remove);
+
+        return new Border
+        {
+            Height = 30,
+            Padding = new Thickness(10, 0, 3, 0),
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.FromArgb(0x2E, Appearance.AccentColor.R,
+                Appearance.AccentColor.G, Appearance.AccentColor.B)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, Appearance.AccentColor.R,
+                Appearance.AccentColor.G, Appearance.AccentColor.B)),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = inner,
+        };
     }
 
     void OnLabelKeyDown(object sender, KeyRoutedEventArgs e)

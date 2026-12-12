@@ -528,6 +528,12 @@ public class AccountInfo
     public List<string> Labels = new();
     /** Cached avatar file name inside AvatarArt/, empty until fetched. */
     public string AvatarFile = "";
+    /** Name of the experience the account is playing right now, empty otherwise. */
+    public string ActivityGame = "";
+    /** Place id of that experience, empty when the account is not in a game. */
+    public string ActivityPlaceId = "";
+    /** UTC timestamp (ISO 8601) of the last moment the account was seen online. */
+    public string LastSeen = "";
 }
 
 /* --------------------------------------------------------- ROBLOX API */
@@ -860,6 +866,7 @@ static class Roblox
             CoreHost.Log($"watch: client pid={client.Id} started ({acc.Name})");
             acc.Online = true;
             acc.LaunchTracked = true;
+            acc.LastSeen = DateTime.UtcNow.ToString("o");
             CoreHost.RequestAccountsRefresh();
 
             try { await client.WaitForExitAsync(); } catch { }
@@ -867,6 +874,9 @@ static class Roblox
 
             acc.Online = false;
             acc.LaunchTracked = false;
+            acc.ActivityGame = "";
+            acc.ActivityPlaceId = "";
+            acc.LastSeen = DateTime.UtcNow.ToString("o");
             Vault.Save();
             CoreHost.RequestAccountsRefresh();
             CoreHost.Log($"watch: client closed ({acc.Name})");
@@ -909,6 +919,7 @@ static class Roblox
     public static void RegisterLaunch(AccountInfo a)
     {
         a.Online = true;
+        a.LastSeen = DateTime.UtcNow.ToString("o");
         CoreHost.RequestAccountsRefresh();
         Vault.Save();
     }
@@ -917,7 +928,9 @@ static class Roblox
         var presenceSec = Math.Clamp(Vault.Settings.PresenceRateSec, 5, 600);
         if (Vault.Settings.SharePresence)
             _presenceT = new System.Threading.Timer(async o => await PresenceTick(), null,
-                TimeSpan.FromSeconds(presenceSec),
+                // First poll soon after unlock so the activity column is filled
+                // immediately, then at the configured interval.
+                TimeSpan.FromSeconds(3),
                 TimeSpan.FromSeconds(presenceSec));
         var checkMin = Math.Clamp(Vault.Settings.AutoRecheckMin, 1, 1440);
         if (Vault.Settings.AutoCookieRefresh)
@@ -936,28 +949,65 @@ static class Roblox
         if (list.Count == 0 || !Vault.Settings.SharePresence) return;
         try
         {
-            var acc = list[0];
-            // Real last online plus presence
-            var r = Req(new HttpMethod("POST"), "https://presence.roblox.com/v1/presence/users", acc.Cookie,
-                Jsons.S(new { userIds = list.Select(a => a.UserId).Distinct().ToArray() }));
-            var resp = await Http.SendAsync(r);
-            var txt = await resp.Content.ReadAsStringAsync();
-            if (!resp.IsSuccessStatusCode) return;
+            // Presence accepts any valid session cookie and returns every
+            // requested user, so try accounts in order until one still works.
+            string txt = null;
+            foreach (var candidate in list.Where(a => !string.IsNullOrWhiteSpace(a.Cookie)))
+            {
+                var req = Req(new HttpMethod("POST"), "https://presence.roblox.com/v1/presence/users",
+                    candidate.Cookie,
+                    Jsons.S(new { userIds = list.Select(a => a.UserId).Distinct().ToArray() }));
+                var response = await Http.SendAsync(req);
+                if (!response.IsSuccessStatusCode) continue;
+                txt = await response.Content.ReadAsStringAsync();
+                break;
+            }
+            if (txt == null) return;
+
             var arr = JsonDocument.Parse(txt).RootElement.GetProperty("userPresences");
-            var nowLocal = DateTime.Now;
+            var now = DateTime.UtcNow.ToString("o");
+            bool changed = false;
             foreach (var u in arr.EnumerateArray())
             {
                 var uid = u.GetProperty("userId").GetInt64();
-                var type = u.GetProperty("userPresenceType").GetInt32();
+                var type = u.TryGetProperty("userPresenceType", out var t) ? t.GetInt32() : 0;
                 var accT = list.FirstOrDefault(a => a.UserId == uid);
                 if (accT == null) continue;
                 if (accT.LaunchTracked) continue; // launched via the manager: leave it alone
-                accT.Online = type > 0;
+
+                bool online = type > 0;
+                // Only a real game (type 2) carries a playable experience name;
+                // type 1 is the website and type 3 is Roblox Studio.
+                string game = type >= 2 ? PresenceString(u, "lastLocation") : "";
+                string place = type == 2 ? PresenceNumber(u, "placeId") : "";
+                string seen = PresenceString(u, "lastOnline");
+
+                if (accT.Online != online) { accT.Online = online; changed = true; }
+                if (accT.ActivityGame != game) { accT.ActivityGame = game; changed = true; }
+                if (accT.ActivityPlaceId != place) { accT.ActivityPlaceId = place; changed = true; }
+
+                // The API omits lastOnline for offline users, so remember the last
+                // tick we saw the account online. That value stays in memory; the
+                // online -> offline transition marks the account dirty and saves it.
+                if (online) accT.LastSeen = now;
+                else if (seen.Length > 0 && accT.LastSeen != seen) { accT.LastSeen = seen; changed = true; }
             }
+            // Persist only real changes: the presence timer runs every few seconds.
+            if (changed) Vault.Save();
             CoreHost.RequestAccountsRefresh();
         }
         catch { }
     }
+
+    static string PresenceString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
+
+    static string PresenceNumber(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            ? value.GetInt64().ToString()
+            : "";
     static async Task CheckTick()
     {
         var list = Vault.All();

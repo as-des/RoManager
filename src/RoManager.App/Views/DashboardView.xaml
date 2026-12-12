@@ -90,6 +90,7 @@
                             <ColumnDefinition x:Name="ColNameWidth" Width="*" MinWidth="130" />
                             <ColumnDefinition x:Name="ColLabelsWidth" Width="95" />
                             <ColumnDefinition x:Name="ColStatusWidth" Width="95" />
+                            <ColumnDefinition x:Name="ColActivityWidth" Width="150" />
                             <ColumnDefinition x:Name="ColLastWidth" Width="130" />
                             <ColumnDefinition x:Name="ColDataWidth" Width="90" />
                             <ColumnDefinition x:Name="ColTagsWidth" Width="50" />
@@ -102,7 +103,7 @@
 
                         <Border x:Name="HeaderName" Grid.Column="2" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortName">
-                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left">
                                 <FontIcon Glyph="&#xE77B;" FontSize="13"
                                           Foreground="{StaticResource AppMuted}"
                                           VerticalAlignment="Center" />
@@ -131,7 +132,19 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderLast" Grid.Column="5" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderActivity" Grid.Column="5" Background="Transparent" Padding="0,0,10,12"
+                                Tapped="OnSortActivity">
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="13"
+                                          Foreground="{StaticResource AppMuted}"
+                                          VerticalAlignment="Center" />
+                                <FontIcon x:Name="SortActivityIcon" Glyph="&#xE70E;" FontSize="9"
+                                          Visibility="Collapsed" VerticalAlignment="Center"
+                                          Foreground="{StaticResource AppMuted2}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="HeaderLast" Grid.Column="6" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortLast">
                             <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                                 <FontIcon Glyph="&#xE823;" FontSize="13"
@@ -143,7 +156,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderData" Grid.Column="6" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderData" Grid.Column="7" Background="Transparent" Padding="0,0,10,12"
                                 Tapped="OnSortData">
                             <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                                 <FontIcon Glyph="&#xE8A5;" FontSize="13"
@@ -155,17 +168,19 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="HeaderTags" Grid.Column="7" Background="Transparent" Padding="0,0,10,12"
+                        <Border x:Name="HeaderTags" Grid.Column="8" Background="Transparent" Padding="0,0,10,12"
                                 Visibility="Collapsed">
                             <FontIcon x:Name="ColTagsIcon" Glyph="&#xE7FC;" FontSize="13"
                                       Foreground="{StaticResource AppMuted}"
                                       VerticalAlignment="Center" />
                         </Border>
 
-                        <FontIcon Grid.Column="8" Glyph="&#xE734;" FontSize="13"
-                                  Foreground="{StaticResource AppMuted}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  Margin="0,0,0,12" />
+                        <Border x:Name="HeaderStar" Grid.Column="9" Background="Transparent"
+                                Padding="0,0,10,12">
+                            <FontIcon Glyph="&#xE734;" FontSize="13"
+                                      Foreground="{StaticResource AppMuted}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
                     </Grid>
 
                     <Grid Grid.Row="3">
@@ -179,11 +194,34 @@
                         </ScrollViewer>
                         <controls:ThinScrollBar x:Name="AccountsBar" Grid.Column="1" />
                     </Grid>
+
+                    <!-- Hover highlight: a soft gradient over the whole column, from
+                         the header down to the bottom row. Never hit-testable so it
+                         cannot steal clicks from rows, headers or column grips.
+                         ColumnGhost is the silhouette that follows the pointer while
+                         a header is dragged; DropLine marks the slot it will take. -->
+                    <Canvas x:Name="ColumnBandLayer" Grid.Row="2" Grid.RowSpan="2"
+                            IsHitTestVisible="False" HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch">
+                        <Border x:Name="ColumnBand" Visibility="Collapsed" CornerRadius="2" />
+                        <Border x:Name="DropLine" Width="2" Visibility="Collapsed"
+                                CornerRadius="1" />
+                        <Border x:Name="ColumnGhost" Visibility="Collapsed" CornerRadius="6"
+                                BorderThickness="1" Opacity="0.92">
+                            <FontIcon x:Name="ColumnGhostIcon" FontSize="16"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Canvas>
                 </Grid>
             </controls:GlassSurface>
 
             <!-- Right column -->
-            <StackPanel x:Name="Sidebar" Grid.Row="0" Grid.Column="1" Spacing="16">
+            <Grid x:Name="Sidebar" Grid.Row="0" Grid.Column="1" RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
                 <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
                     <StackPanel>
                         <TextBlock x:Name="ActionsTitle" Style="{StaticResource AppPanelTitle}" />
@@ -215,7 +253,7 @@
                     </StackPanel>
                 </controls:GlassSurface>
 
-                <controls:GlassSurface x:Name="ManagePanel" Style="{StaticResource AppGlassPanel}">
+                <controls:GlassSurface x:Name="ManagePanel" Grid.Row="1" Style="{StaticResource AppGlassPanel}">
                     <StackPanel x:Name="ManageInner" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="ManageTitle" Style="{StaticResource AppManageTitle}" />
 
@@ -292,7 +330,69 @@
                         </Grid>
                     </StackPanel>
                 </controls:GlassSurface>
-            </StackPanel>
+
+                <!-- Selected account: avatar, nickname and live activity on top,
+                     the remaining account data in an inner block below. -->
+                <controls:GlassSurface x:Name="DetailsPanel" Grid.Row="2" Style="{StaticResource AppGlassPanel}"
+                                       VerticalAlignment="Stretch">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="DetailsTitle" Style="{StaticResource AppManageTitle}" />
+
+                        <Grid Grid.Row="1">
+                            <StackPanel x:Name="DetailsEmpty" Spacing="10" Padding="0,14"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="46" Height="46" CornerRadius="13"
+                                        Background="#14FFFFFF" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xE77B;" FontSize="19"
+                                              Foreground="{StaticResource AppMuted}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock x:Name="DetailsEmptyText" FontSize="13"
+                                           Foreground="{StaticResource AppMuted}"
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           TextWrapping="Wrap" MaxWidth="240" />
+                            </StackPanel>
+
+                            <Grid x:Name="DetailsBody" RowSpacing="12" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid x:Name="DetailsAvatarHost" Width="40" Height="40"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DetailsName" Grid.Column="1" FontSize="15"
+                                               FontWeight="SemiBold" MaxWidth="160"
+                                               Foreground="{StaticResource AppText}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Grid x:Name="DetailsActivityHost" Grid.Column="2"
+                                          VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Grid.Row="1" CornerRadius="10" Background="#0DFFFFFF"
+                                        BorderBrush="#14FFFFFF" BorderThickness="1" Padding="12">
+                                    <ScrollViewer x:Name="DetailsScroll"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="DetailsFields" Spacing="9"
+                                                    Margin="0,0,4,0" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </controls:GlassSurface>
+            </Grid>
         </Grid>
 
         <!-- Games mode: a shelf of game slots, 4 columns, portrait cards -->
@@ -413,11 +513,11 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="40" />
                                     <ColumnDefinition x:Name="GameColAvatarWidth" Width="40" />
-                                    <ColumnDefinition Width="34*" />
-                                    <ColumnDefinition x:Name="GameColStatusWidth" Width="16*" />
-                                    <ColumnDefinition x:Name="GameColLastWidth" Width="25*" />
-                                    <ColumnDefinition x:Name="GameColDataWidth" Width="25*" />
-                                    <ColumnDefinition Width="16*" />
+                                    <ColumnDefinition x:Name="GameColNameWidth" Width="*" />
+                                    <ColumnDefinition x:Name="GameColStatusWidth" Width="0" />
+                                    <ColumnDefinition x:Name="GameColLastWidth" Width="0" />
+                                    <ColumnDefinition x:Name="GameColDataWidth" Width="0" />
+                                    <ColumnDefinition x:Name="GameColTagWidth" Width="0" />
                                     <ColumnDefinition Width="34" />
                                 </Grid.ColumnDefinitions>
 
@@ -508,10 +608,12 @@
                         </Grid>
                     </controls:GlassSurface>
 
-                    <!-- Game info, actions and connect, like the dashboard sidebar -->
-                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Spacing="16">
+                    <!-- Game info, actions and the selected account, like the dashboard sidebar -->
+                    <Grid Grid.Column="1" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
                         <controls:GlassSurface Style="{StaticResource AppGlassPanel}">
                             <StackPanel>
                                 <Grid ColumnSpacing="12" Margin="0,0,0,14">
@@ -546,6 +648,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
                                     <Button x:Name="GameAddAccountButton" Style="{StaticResource AppPrimaryButton}"
@@ -556,26 +659,22 @@
                                         </StackPanel>
                                     </Button>
 
-                                    <Button x:Name="GameRefreshButton" Grid.Column="1"
+                                    <Button x:Name="GameConnectButton" Grid.Column="1"
+                                            Style="{StaticResource AppIconButton}" Click="OnGameConnect">
+                                        <FontIcon Glyph="&#xE768;" FontSize="17" />
+                                    </Button>
+
+                                    <Button x:Name="GameRefreshButton" Grid.Column="2"
                                             Style="{StaticResource AppIconButton}" Click="OnRefreshGame">
                                         <FontIcon Glyph="&#xE72C;" FontSize="18" />
                                     </Button>
 
-                                    <Button x:Name="GameUnbindButton" Grid.Column="2"
+                                    <Button x:Name="GameUnbindButton" Grid.Column="3"
                                             Style="{StaticResource AppDangerIconButton}"
                                             Click="OnUnbindGameAccounts">
                                         <FontIcon Glyph="&#xE74D;" FontSize="17" />
                                     </Button>
                                 </Grid>
-
-                                <Button x:Name="GameConnectButton" Style="{StaticResource AppPrimaryButton}"
-                                        Height="44" Margin="0,8,0,0" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center" Click="OnGameConnect">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE768;" FontSize="15" />
-                                        <TextBlock x:Name="GameConnectText" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
 
                                 <StackPanel Margin="0,18,0,0" Spacing="7">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -616,8 +715,70 @@
                                 </StackPanel>
                             </StackPanel>
                         </controls:GlassSurface>
-                    </StackPanel>
-                    </ScrollViewer>
+
+                        <!-- Selected account of this game: avatar, nickname and
+                             activity on top, residual data in a scrollable block. -->
+                        <controls:GlassSurface x:Name="GameDetailsPanel" Grid.Row="1"
+                                               Style="{StaticResource AppGlassPanel}"
+                                               VerticalAlignment="Stretch">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="GameDetailsTitle" Style="{StaticResource AppManageTitle}" />
+
+                                <Grid Grid.Row="1">
+                                    <StackPanel x:Name="GameDetailsEmpty" Spacing="10" Padding="0,14"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="46" Height="46" CornerRadius="13"
+                                                Background="#14FFFFFF" HorizontalAlignment="Center">
+                                            <FontIcon Glyph="&#xE77B;" FontSize="19"
+                                                      Foreground="{StaticResource AppMuted}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock x:Name="GameDetailsEmptyText" FontSize="13"
+                                                   Foreground="{StaticResource AppMuted}"
+                                                   HorizontalAlignment="Center" TextAlignment="Center"
+                                                   TextWrapping="Wrap" MaxWidth="240" />
+                                    </StackPanel>
+
+                                    <Grid x:Name="GameDetailsBody" RowSpacing="12" Visibility="Collapsed">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid x:Name="GameDetailsAvatarHost" Width="40" Height="40"
+                                                  VerticalAlignment="Center" />
+                                            <TextBlock x:Name="GameDetailsName" Grid.Column="1" FontSize="15"
+                                                       FontWeight="SemiBold" MaxWidth="160"
+                                                       Foreground="{StaticResource AppText}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <Grid x:Name="GameDetailsActivityHost" Grid.Column="2"
+                                                  VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <Border Grid.Row="1" CornerRadius="10" Background="#0DFFFFFF"
+                                                BorderBrush="#14FFFFFF" BorderThickness="1" Padding="12">
+                                            <ScrollViewer x:Name="GameDetailsScroll"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <StackPanel x:Name="GameDetailsFields" Spacing="9"
+                                                            Margin="0,0,4,0" />
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+                        </controls:GlassSurface>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

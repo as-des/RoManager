@@ -167,7 +167,7 @@ and the workflow run that produced it.
 
 ## Versioning
 
-The current version is **0.05** (release tag `v0.05`). Earlier `pre-0.01` / `pre-0.02` releases are
+The current version is **0.07** (release tag `v0.07`). Earlier `pre-0.01` / `pre-0.02` releases are
 from the first generation of the app; `v0.01` and later are the current
 C# / WinUI 3 line. Full history is available in the changelog inside the app.
 

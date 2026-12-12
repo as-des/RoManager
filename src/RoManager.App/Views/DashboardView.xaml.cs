@@ -91,16 +91,17 @@ public sealed partial class DashboardView : UserControl
     public DashboardView()
     {
         InitializeComponent();
-        SetupColumnGrips();
+        // The accounts table has a fixed format: checkbox, avatar, username,
+        // favourite. The optional ids stay in the canonical order so the star
+        // keeps its physical column at the far right.
+        _order = DashboardPrefs.OrderIds.ToList();
+        ApplyColumnOrder();
         ApplyColumnVisibility();
-        AccountsHeaderGrid.SizeChanged += (_, _) => SanitizeWidths();
-        AccountsScroll.SizeChanged += (_, _) => SanitizeWidths();
         ApplyLanguage();
         ApplyGameMode();
         Loaded += (_, _) =>
         {
             ApplyResponsiveLayout();
-            SanitizeWidths();
             AccountsBar.Attach(AccountsScroll);
             GamesBar.Attach(GamesScroll);
             GameTableBar.Attach(GameTableScroll);
@@ -146,6 +147,7 @@ public sealed partial class DashboardView : UserControl
         AccountsTitle.Text = s["dash.accounts"];
         ToolTipService.SetToolTip(HeaderLabels, s["dash.labels"]);
         ToolTipService.SetToolTip(HeaderStatus, s["dash.colStatus"]);
+        ToolTipService.SetToolTip(HeaderActivity, s["dash.colActivity"]);
         ToolTipService.SetToolTip(HeaderLast, s["dash.colLast"]);
         ToolTipService.SetToolTip(HeaderData, s["dash.colData"]);
         ToolTipService.SetToolTip(ColAvatarIcon, s["dash.colAvatar"]);
@@ -155,6 +157,8 @@ public sealed partial class DashboardView : UserControl
         DeleteButton.Tag = s["dash.delete"];
         RefreshButton.Tag = s["dash.refresh"];
         ManageTitle.Text = s["dash.manage"];
+        DetailsEmptyText.Text = s["dash.selectAccount"];
+        DetailsTitle.Text = s["dash.details"];
         LauncherLabel.Text = s["dash.launch"];
         GameInput.PlaceholderText = s["dash.serverId"];
         PlayerInput.PlaceholderText = s["dash.playerNick"];
@@ -179,7 +183,9 @@ public sealed partial class DashboardView : UserControl
         GameAddAccountText.Text = s["dash.add"];
         ToolTipService.SetToolTip(GameAddAccountButton, s["dash.gameAddAccount"]);
         GameActionsTitle.Text = s["dash.actions"];
-        GameConnectText.Text = s["dash.gameConnect"];
+        GameDetailsTitle.Text = s["dash.details"];
+        GameDetailsEmptyText.Text = s["dash.selectAccount"];
+        ToolTipService.SetToolTip(GameConnectButton, s["dash.gameConnect"]);
         GameAccountsEmpty.Text = s["dash.gameNoAccounts"];
         GameAccountSearchBox.PlaceholderText = s["dash.gameAccountsSearch"];
         ToolTipService.SetToolTip(GameHeaderName, s["dash.colAccount"]);
@@ -217,28 +223,85 @@ public sealed partial class DashboardView : UserControl
 
     /* ---------- table ---------- */
 
-    /** Shows or hides the optional columns and keeps the header in sync with rows. */
+    /** Fixed table format: checkbox, avatar, username, favourite star. */
     void ApplyColumnVisibility()
     {
-        ApplyFixedColumn(ColAvatarWidth, ColAvatarIcon, DashboardPrefs.ShowAvatar, 40);
+        ApplyFixedColumn(ColAvatarWidth, ColAvatarIcon, true, 40);
+        ColAvatarIcon.Visibility = Visibility.Visible;
         ColNameWidth.MinWidth = MinNameWidth;
-        ApplyFixedColumn(ColLabelsWidth, HeaderLabels, true, DashboardPrefs.WidthLabels);
-        ApplyFixedColumn(ColStatusWidth, HeaderStatus, DashboardPrefs.ShowStatus, DashboardPrefs.WidthStatus);
-        ApplyFixedColumn(ColLastWidth, HeaderLast, DashboardPrefs.ShowLast, DashboardPrefs.WidthLast);
-        ApplyFixedColumn(ColDataWidth, HeaderData, DashboardPrefs.ShowData, DashboardPrefs.WidthData);
-        ApplyFixedColumn(ColTagsWidth, HeaderTags, DashboardPrefs.GameMode, DashboardPrefs.WidthTags);
+        ColNameWidth.Width = new GridLength(1, GridUnitType.Star);
 
-        // The name column takes the space that is left and is written as a
-        // pixel width, identical in the header and in every row, so the header
-        // and the rows can never drift apart.
         HeaderName.Visibility = Visibility.Visible;
+        HeaderStar.Visibility = Visibility.Visible;
+        foreach (var id in _order)
+            if (id != "star")
+                HeaderOf(id).Visibility = Visibility.Collapsed;
 
-        // A hidden column cannot stay the active sort: fall back to the name.
-        if (!DashboardPrefs.ShowStatus && _sortColumn == "status") _sortColumn = "name";
-        if (!DashboardPrefs.ShowLast && _sortColumn == "last") _sortColumn = "name";
-        if (!DashboardPrefs.ShowData && _sortColumn == "data") _sortColumn = "name";
         UpdateSortIcons();
-        SanitizeWidths();
+        ApplyWidths(CurrentWidths());
+    }
+
+    /* ---------- optional column order ---------- */
+
+    /** Optional column ids in their current left-to-right order. */
+    List<string> _order = new();
+
+    int SlotOf(string id)
+    {
+        int slot = _order.IndexOf(id);
+        return slot >= 0 ? slot : 0;
+    }
+
+    string IdAt(int slot) =>
+        slot >= 0 && slot < _order.Count ? _order[slot] : DashboardPrefs.ColumnIds[0];
+
+    FrameworkElement HeaderOf(string id) => id switch
+    {
+        "labels" => HeaderLabels,
+        "status" => HeaderStatus,
+        "activity" => HeaderActivity,
+        "last" => HeaderLast,
+        "data" => HeaderData,
+        "star" => HeaderStar,
+        _ => HeaderTags,
+    };
+
+    /** Favourite column: reorderable, but always 34 px (no resize grip). */
+    const double StarWidth = 34;
+
+    static bool VisibleOf(string id) => id switch
+    {
+        "labels" => true,
+        "status" => DashboardPrefs.ShowStatus,
+        "activity" => DashboardPrefs.ShowActivity,
+        "last" => DashboardPrefs.ShowLast,
+        "data" => DashboardPrefs.ShowData,
+        "star" => true,
+        _ => DashboardPrefs.GameMode,
+    };
+
+    static double WidthOf(string id) => id switch
+    {
+        "labels" => DashboardPrefs.WidthLabels,
+        "status" => DashboardPrefs.WidthStatus,
+        "activity" => DashboardPrefs.WidthActivity,
+        "last" => DashboardPrefs.WidthLast,
+        "data" => DashboardPrefs.WidthData,
+        "star" => StarWidth,
+        _ => DashboardPrefs.WidthTags,
+    };
+
+    /** Visible pixel width of an order slot; zero when the column is hidden. */
+    static double SlotWidth(string id, double[] widths) =>
+        id == "star"
+            ? StarWidth
+            : VisibleOf(id) ? widths[Array.IndexOf(DashboardPrefs.ColumnIds, id)] : 0;
+
+    /** Places the headers into grid columns 3..9 in the saved order. */
+    void ApplyColumnOrder()
+    {
+        for (int slot = 0; slot < _order.Count; slot++)
+            Grid.SetColumn(HeaderOf(_order[slot]), 3 + slot);
     }
 
     static void ApplyColumn(ColumnDefinition column, FrameworkElement header, bool visible, double starWidth)
@@ -258,89 +321,217 @@ public sealed partial class DashboardView : UserControl
     /* ---------- draggable column widths ---------- */
 
     double[] _dragWidths;
+    readonly List<ColumnGrip> _grips = new();
+    ColumnGrip _nameGrip;
 
     static double[] CurrentWidths() => new[]
     {
         DashboardPrefs.WidthLabels,
         DashboardPrefs.WidthStatus,
+        DashboardPrefs.WidthActivity,
         DashboardPrefs.WidthLast,
         DashboardPrefs.WidthData,
         DashboardPrefs.WidthTags,
     };
 
-    /** Grips sit on the right edge of each resizable header cell. */
-    void SetupColumnGrips()
+    /**
+     * One grip per visible resizable column, on its right edge. The grip sits
+     * on the boundary between two columns and moves both of them: the left one
+     * grows by exactly what the right one gives up. This is what makes any
+     * divider draggable even when a neighbour was stretched very wide.
+     */
+    void SyncGrips()
     {
-        AttachGrip(HeaderLabels, 3, 0);
-        AttachGrip(HeaderStatus, 4, 1);
-        AttachGrip(HeaderLast, 5, 2);
-        AttachGrip(HeaderData, 6, 3);
-        AttachGrip(HeaderTags, 7, 4);
+        EnsureNameGrip();
+
+        var wanted = new List<string>();
+        foreach (var id in _order)
+            if (id != "star" && VisibleOf(id)) wanted.Add(id);
+
+        bool same = _grips.Count == wanted.Count;
+        for (int i = 0; same && i < wanted.Count; i++)
+            same = _grips[i].Tag as string == wanted[i];
+        if (same) return;
+
+        foreach (var grip in _grips) AccountsHeaderGrid.Children.Remove(grip);
+        _grips.Clear();
+        for (int i = 0; i < wanted.Count; i++)
+        {
+            var id = wanted[i];
+            int leftIndex = Array.IndexOf(DashboardPrefs.ColumnIds, id);
+            int rightIndex = i + 1 < wanted.Count
+                ? Array.IndexOf(DashboardPrefs.ColumnIds, wanted[i + 1])
+                : -1;
+            AttachGrip(HeaderOf(id), 3 + SlotOf(id), leftIndex, id, rightIndex);
+        }
     }
 
-    void AttachGrip(FrameworkElement header, int column, int widthIndex)
+    void AttachGrip(FrameworkElement header, int column, int leftIndex, string id,
+        int rightIndex)
     {
         var grip = new ColumnGrip
         {
-            // The grip belongs to the column on its right: it sits on the left
-            // edge of that header, so dragging it left widens that column.
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(-2, 0, 0, 0),
+            // A wide invisible hit area centred on the divider. The grip owns
+            // the right edge of its column, so it resizes the pair on both
+            // sides of that edge.
+            Width = 14,
+            Margin = new Thickness(0, 0, -7, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Tag = id,
         };
         Grid.SetColumn(grip, column);
-        grip.Dragged += delta =>
-        {
-            _dragWidths ??= CurrentWidths();
-
-            // Keep every other column untouched: only the dragged one changes,
-            // and it may not squeeze the name column below MinNameWidth.
-            var visible = VisibleFlags();
-            double neighbour = 0;
-            for (int i = 0; i < _dragWidths.Length; i++)
-                if (i != widthIndex && visible[i]) neighbour += _dragWidths[i];
-
-            double space = ColumnSpace();
-            double max = space > 0
-                ? Math.Max(DashboardPrefs.MinColumnWidth, space - MinNameWidth - neighbour)
-                : double.PositiveInfinity;
-            if (max < DashboardPrefs.MinColumnWidth) max = DashboardPrefs.MinColumnWidth;
-
-            // The grip is on the left edge, so moving left (negative delta)
-            // makes the column wider.
-            _dragWidths[widthIndex] = Math.Clamp(
-                _dragWidths[widthIndex] - delta,
-                DashboardPrefs.MinColumnWidth,
-                max);
-            ApplyWidths(_dragWidths);
-        };
+        grip.Dragged += delta => ResizeColumns(leftIndex, rightIndex, delta);
         grip.DragFinished += () =>
         {
             if (_dragWidths == null) return;
             var w = _dragWidths;
-            DashboardPrefs.SaveWidths(w[0], w[1], w[2], w[3], w[4]);
+            DashboardPrefs.SaveWidths(w[0], w[1], w[2], w[3], w[4], w[5]);
             _dragWidths = null;
             ApplyColumnVisibility();
         };
+        _grips.Add(grip);
         AccountsHeaderGrid.Children.Add(grip);
     }
 
-    /** Width available to the six resizable columns (name + five fixed). */
+    /**
+     * The account (name) column is the flexible one: it takes whatever space
+     * the fixed columns leave. Its divider therefore resizes the column on the
+     * right and the name follows automatically, so the table still fills the
+     * card and the divider always tracks the pointer.
+     */
+    void EnsureNameGrip()
+    {
+        if (_nameGrip != null) return;
+
+        var grip = new ColumnGrip
+        {
+            Width = 14,
+            Margin = new Thickness(0, 0, -7, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Tag = "name",
+        };
+        Grid.SetColumn(grip, 2);
+        grip.Dragged += ResizeNameBoundary;
+        grip.DragFinished += () =>
+        {
+            if (_dragWidths == null) return;
+            var w = _dragWidths;
+            DashboardPrefs.SaveWidths(w[0], w[1], w[2], w[3], w[4], w[5]);
+            _dragWidths = null;
+            ApplyColumnVisibility();
+        };
+        _nameGrip = grip;
+        AccountsHeaderGrid.Children.Add(grip);
+    }
+
+    /** Index into ColumnIds of the first visible resizable column after the name. */
+    int FirstResizableWidthIndex()
+    {
+        foreach (var id in _order)
+            if (id != "star" && VisibleOf(id))
+                return Array.IndexOf(DashboardPrefs.ColumnIds, id);
+        return -1;
+    }
+
+    /**
+     * Drags the divider right of the name column. A right drag grows the name
+     * by shrinking the first fixed column, a left drag does the opposite; the
+     * name never goes below MinNameWidth and the neighbour never below its own
+     * minimum.
+     */
+    void ResizeNameBoundary(double delta)
+    {
+        _dragWidths ??= DisplayedWidths();
+        var widths = _dragWidths;
+        int right = FirstResizableWidthIndex();
+        if (right < 0) return;
+
+        double min = DashboardPrefs.MinColumnWidth;
+        double nameWidth = ColNameWidth.ActualWidth;
+        // Moving right (positive delta) must grow the name, so the fixed
+        // column gives the same amount up.
+        double change = -delta;
+        double maxGrow = Math.Max(0, nameWidth - MinNameWidth);
+        double maxShrink = Math.Max(0, widths[right] - min);
+        change = Math.Clamp(change, -maxGrow, maxShrink);
+
+        widths[right] = Math.Max(min, widths[right] + change);
+        ApplyWidths(widths);
+    }
+
+    /** Current on-screen widths, so a drag never jumps when the layout was squeezed. */
+    double[] DisplayedWidths()
+    {
+        var widths = CurrentWidths();
+        for (int i = 0; i < DashboardPrefs.ColumnIds.Length; i++)
+        {
+            var id = DashboardPrefs.ColumnIds[i];
+            if (!VisibleOf(id)) continue;
+            int slot = SlotOf(id);
+            double actual = AccountsHeaderGrid.ColumnDefinitions[3 + slot].ActualWidth;
+            if (actual > 0) widths[i] = actual;
+        }
+        return widths;
+    }
+
+    /**
+     * Moves the divider between two columns: the left one grows by the same
+     * amount the right one gives up (and the other way around when dragged
+     * left). The sum stays constant, so no column can lock its neighbour.
+     */
+    void ResizeColumns(int leftIndex, int rightIndex, double delta)
+    {
+        _dragWidths ??= DisplayedWidths();
+        var widths = _dragWidths;
+        double min = DashboardPrefs.MinColumnWidth;
+
+        if (rightIndex >= 0)
+        {
+            double maxGrow = Math.Max(0, widths[rightIndex] - min);
+            double maxShrink = Math.Max(0, widths[leftIndex] - min);
+            double actual = Math.Clamp(delta, -maxShrink, maxGrow);
+            widths[leftIndex] += actual;
+            widths[rightIndex] -= actual;
+        }
+        else
+        {
+            // The last data column only has the fixed star to its right, so
+            // the flexible name column sets the limit for growth.
+            double free = 0;
+            double space = ColumnSpace();
+            if (space > 0)
+            {
+                var visible = VisibleFlags();
+                double total = 0;
+                for (int i = 0; i < widths.Length; i++)
+                    if (visible[i]) total += widths[i];
+                free = Math.Max(0, space - StarWidth - MinNameWidth - total);
+            }
+            widths[leftIndex] = Math.Max(min,
+                widths[leftIndex] + Math.Min(delta, free));
+        }
+        ApplyWidths(widths);
+    }
+
+    /** Width available to the columns right of the checkbox and avatar. */
     double ColumnSpace()
     {
-        // The rows live in AccountsScroll: its content width minus the row
-        // padding is the exact width of a row grid. The header reserves the
-        // same width (scrollbar column + padding), so both grids line up.
-        double rowWidth = AccountsScroll.ActualWidth - AccountsScroll.Padding.Right - 22;
+        // The header content box is the exact width the table columns must
+        // fill: it already excludes the card insets and the scrollbar strip.
+        double rowWidth = AccountsHeaderGrid.ActualWidth -
+            AccountsHeaderGrid.Padding.Left - AccountsHeaderGrid.Padding.Right;
         if (rowWidth <= 0)
-            rowWidth = AccountsHeaderGrid.ActualWidth - 22;
-        // Rows hold checkbox 40, avatar 40 and the trailing star 34.
-        return Math.Max(0, rowWidth - 40 - 40 - 34);
+            rowWidth = AccountsScroll.ActualWidth - AccountsScroll.Padding.Right - 12;
+        // Rows hold the checkbox 40 and the avatar 40; the favourite star is
+        // one of the reorderable slots now, so it is not subtracted here.
+        return Math.Max(0, rowWidth - 40 - 40);
     }
 
     static bool[] VisibleFlags() => new[]
     {
         true,
         DashboardPrefs.ShowStatus,
+        DashboardPrefs.ShowActivity,
         DashboardPrefs.ShowLast,
         DashboardPrefs.ShowData,
         DashboardPrefs.GameMode,
@@ -361,19 +552,44 @@ public sealed partial class DashboardView : UserControl
         {
             var widths = CurrentWidths();
             var visible = VisibleFlags();
-            double total = 0;
+            // The favourite column is always shown and keeps its 34 px.
+            double six = 0;
             for (int i = 0; i < widths.Length; i++)
-                if (visible[i]) total += Math.Max(DashboardPrefs.MinColumnWidth, widths[i]);
+                if (visible[i]) six += Math.Max(DashboardPrefs.MinColumnWidth, widths[i]);
 
-            double budget = Math.Max(0, space - MinNameWidth);
-            if (total > budget && total > 0)
+            double budget = Math.Max(0, space - MinNameWidth - StarWidth);
+            if (six > budget && six > 0)
             {
                 // Shrink only for this layout pass. The stored widths keep the
                 // user's preference, so a wider window restores them.
-                double scale = budget / total;
+                double scale = budget / six;
                 for (int i = 0; i < widths.Length; i++)
                     if (visible[i])
                         widths[i] = Math.Max(DashboardPrefs.MinColumnWidth, widths[i] * scale);
+
+                // Clamping to the minimum can push the sum back above the
+                // budget; trim the surplus from the columns that still have
+                // room, otherwise the table silently overflows the scroll area
+                // and the last columns become unreachable.
+                double sum = 0;
+                for (int i = 0; i < widths.Length; i++)
+                    if (visible[i]) sum += widths[i];
+                double excess = sum - budget;
+                if (excess > 0)
+                {
+                    double room = 0;
+                    for (int i = 0; i < widths.Length; i++)
+                        if (visible[i])
+                            room += Math.Max(0, widths[i] - DashboardPrefs.MinColumnWidth);
+                    if (room > 0)
+                    {
+                        double factor = Math.Min(1, excess / room);
+                        for (int i = 0; i < widths.Length; i++)
+                            if (visible[i])
+                                widths[i] -= Math.Max(0,
+                                    widths[i] - DashboardPrefs.MinColumnWidth) * factor;
+                    }
+                }
             }
             ApplyWidths(widths);
         }
@@ -383,35 +599,27 @@ public sealed partial class DashboardView : UserControl
         }
     }
 
-    /** Applies pixel widths to the header and to every rendered row. */
+    /** Lays out the fixed table: the name takes the rest, the star is 34 px. */
     void ApplyWidths(double[] widths)
     {
-        var visible = VisibleFlags();
-        double fixedSum = 0;
-        for (int i = 0; i < widths.Length; i++)
-            if (visible[i]) fixedSum += Math.Max(DashboardPrefs.MinColumnWidth, widths[i]);
-
-        double space = ColumnSpace();
-        double name = space > 0
-            ? Math.Max(MinNameWidth, space - fixedSum)
-            : 260;
-
-        SetWidth(ColNameWidth, true, name, MinNameWidth);
-        SetWidth(ColLabelsWidth, true, widths[0]);
-        SetWidth(ColStatusWidth, DashboardPrefs.ShowStatus, widths[1]);
-        SetWidth(ColLastWidth, DashboardPrefs.ShowLast, widths[2]);
-        SetWidth(ColDataWidth, DashboardPrefs.ShowData, widths[3]);
-        SetWidth(ColTagsWidth, DashboardPrefs.GameMode, widths[4]);
+        ColNameWidth.Width = new GridLength(1, GridUnitType.Star);
+        for (int slot = 0; slot < _order.Count; slot++)
+        {
+            var id = _order[slot];
+            AccountsHeaderGrid.ColumnDefinitions[3 + slot].Width =
+                new GridLength(id == "star" ? StarWidth : 0);
+        }
 
         foreach (var grid in _rowGrids)
         {
-            if (grid.ColumnDefinitions.Count < 9) continue;
-            SetWidth(grid.ColumnDefinitions[2], true, name, MinNameWidth);
-            SetWidth(grid.ColumnDefinitions[3], true, widths[0]);
-            SetWidth(grid.ColumnDefinitions[4], DashboardPrefs.ShowStatus, widths[1]);
-            SetWidth(grid.ColumnDefinitions[5], DashboardPrefs.ShowLast, widths[2]);
-            SetWidth(grid.ColumnDefinitions[6], DashboardPrefs.ShowData, widths[3]);
-            SetWidth(grid.ColumnDefinitions[7], DashboardPrefs.GameMode, widths[4]);
+            if (grid.ColumnDefinitions.Count < 10) continue;
+            grid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+            for (int slot = 0; slot < _order.Count; slot++)
+            {
+                var id = _order[slot];
+                grid.ColumnDefinitions[3 + slot].Width =
+                    new GridLength(id == "star" ? StarWidth : 0);
+            }
         }
     }
 
@@ -421,6 +629,111 @@ public sealed partial class DashboardView : UserControl
         column.Width = visible
             ? new GridLength(Math.Max(minimum, width))
             : new GridLength(0);
+    }
+
+    /**
+     * Fills the sidebar card under "Account management". With no single
+     * selection it shows the pick hint; otherwise the avatar, login and live
+     * activity on top and the residual account data in an inner block.
+     */
+    void UpdateAccountDetails(List<AccountInfo> accounts)
+    {
+        AccountInfo account = null;
+        if (_selected.Count == 1)
+        {
+            long id = _selected.First();
+            account = accounts.FirstOrDefault(a => a.Id == id);
+        }
+
+        ShowAccountDetails(DetailsEmpty, DetailsBody, DetailsAvatarHost, DetailsName,
+            DetailsActivityHost, DetailsFields, DetailsScroll, account);
+    }
+
+    /** Same card for the selected account of a game. */
+    void UpdateGameAccountDetails()
+    {
+        AccountInfo account = null;
+        if (_gameAccountSelected.Count == 1)
+        {
+            long id = _gameAccountSelected.First();
+            account = _gameView.FirstOrDefault(a => a.Id == id);
+        }
+
+        ShowAccountDetails(GameDetailsEmpty, GameDetailsBody, GameDetailsAvatarHost,
+            GameDetailsName, GameDetailsActivityHost, GameDetailsFields, GameDetailsScroll,
+            account);
+    }
+
+    void ShowAccountDetails(StackPanel empty, Grid body, Grid avatarHost, TextBlock nameText,
+        Grid activityHost, StackPanel fields, ScrollViewer scroll, AccountInfo account)
+    {
+        bool has = account != null;
+        empty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        body.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        // A rebuilt card always starts at the first field, never at the offset
+        // left over from the previously selected account.
+        if (scroll.IsLoaded) scroll.ChangeView(null, 0, null, true);
+        if (!has)
+        {
+            avatarHost.Children.Clear();
+            activityHost.Children.Clear();
+            fields.Children.Clear();
+            nameText.Text = "";
+            return;
+        }
+
+        avatarHost.Children.Clear();
+        avatarHost.Children.Add(BuildAccountAvatar(account, 40, 0));
+
+        nameText.Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name;
+
+        activityHost.Children.Clear();
+        activityHost.Children.Add(BuildAccountActivity(account));
+
+        fields.Children.Clear();
+        fields.Children.Add(BuildDetailRow("dash.actual", new TextBlock
+        {
+            Text = Strings.I[account.DataOk ? "dash.dataOk" : "dash.dataOld"],
+            Foreground = (Brush)Application.Current.Resources[account.DataOk ? "AppSuccess" : "AppWarning"],
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        }));
+        fields.Children.Add(BuildDetailRow("dash.labels", BuildAccountLabels(account)));
+        fields.Children.Add(BuildDetailRow("dash.tagsColumn", BuildAccountTags(account)));
+        fields.Children.Add(BuildDetailRow("dash.lastLoginLabel", DetailText(account.LastOnline)));
+        fields.Children.Add(BuildDetailRow("dash.lastUpdatedLabel", DetailText(account.LastUpdated)));
+        fields.Children.Add(BuildDetailRow("dash.favoriteLabel", DetailText(
+            Strings.I[account.Favorite ? "dash.yes" : "dash.no"])));
+    }
+
+    static TextBlock DetailText(string value) => new()
+    {
+        Text = string.IsNullOrWhiteSpace(value) ? "—" : value,
+        Foreground = TextBrush,
+        FontSize = 13,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    /** One "label — value" line inside the account information block. */
+    FrameworkElement BuildDetailRow(string labelKey, FrameworkElement value)
+    {
+        var row = new Grid { ColumnSpacing = 10 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(124) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new TextBlock
+        {
+            Text = Strings.I[labelKey],
+            Foreground = MutedBrush,
+            FontSize = 12.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        value.HorizontalAlignment = HorizontalAlignment.Stretch;
+        Grid.SetColumn(value, 1);
+        row.Children.Add(value);
+        return row;
     }
 
     public void Reload()
@@ -471,6 +784,7 @@ public sealed partial class DashboardView : UserControl
         AccountList.Children.Add(BuildSpacer());
         ApplyWidths(CurrentWidths());
         UpdateControls(accounts);
+        UpdateAccountDetails(accounts);
         ReloadGames();
         EnsureAvatars(accounts);
     }
@@ -507,6 +821,11 @@ public sealed partial class DashboardView : UserControl
             "status" => _sortDesc
                 ? source.OrderByDescending(a => a.Online).ThenBy(a => a.Name ?? "")
                 : source.OrderBy(a => a.Online).ThenBy(a => a.Name ?? ""),
+            "activity" => _sortDesc
+                ? source.OrderByDescending(a => a.Online)
+                    .ThenByDescending(LastSeenKey).ThenBy(a => a.Name ?? "")
+                : source.OrderBy(a => a.Online)
+                    .ThenBy(LastSeenKey).ThenBy(a => a.Name ?? ""),
             "last" => _sortDesc
                 ? source.OrderByDescending(LastOnlineKey).ThenBy(a => a.Name ?? "")
                 : source.OrderBy(LastOnlineKey).ThenBy(a => a.Name ?? ""),
@@ -807,9 +1126,26 @@ public sealed partial class DashboardView : UserControl
     }
 
     void OnSortName(object sender, TappedRoutedEventArgs e) { e.Handled = true; SetSort("name"); }
-    void OnSortStatus(object sender, TappedRoutedEventArgs e) { e.Handled = true; SetSort("status"); }
-    void OnSortLast(object sender, TappedRoutedEventArgs e) { e.Handled = true; SetSort("last"); }
-    void OnSortData(object sender, TappedRoutedEventArgs e) { e.Handled = true; SetSort("data"); }
+    void OnSortStatus(object sender, TappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (!ConsumeHeaderTap()) SetSort("status");
+    }
+    void OnSortActivity(object sender, TappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (!ConsumeHeaderTap()) SetSort("activity");
+    }
+    void OnSortLast(object sender, TappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (!ConsumeHeaderTap()) SetSort("last");
+    }
+    void OnSortData(object sender, TappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (!ConsumeHeaderTap()) SetSort("data");
+    }
 
     void SetSort(string column)
     {
@@ -820,8 +1156,8 @@ public sealed partial class DashboardView : UserControl
         else
         {
             _sortColumn = column;
-            // For status, date and data, "online/newest/current first" is more useful.
-            _sortDesc = column is "status" or "last" or "data";
+            // For status, activity, date and data, "online/newest/current first" is more useful.
+            _sortDesc = column is "status" or "activity" or "last" or "data";
         }
         UpdateSortIcons();
         Reload();
@@ -833,6 +1169,7 @@ public sealed partial class DashboardView : UserControl
         {
             ("name", SortNameIcon),
             ("status", SortStatusIcon),
+            ("activity", SortActivityIcon),
             ("last", SortLastIcon),
             ("data", SortDataIcon),
         };
@@ -845,7 +1182,444 @@ public sealed partial class DashboardView : UserControl
         }
     }
 
+    /* ---------- column hover highlight ---------- */
+
+    /**
+     * Light that is strongest at the top of the column and fades to fully
+     * transparent at the bottom, so the column reads as one soft band instead
+     * of a hard rectangle floating over the table.
+     */
+    static LinearGradientBrush BandBrush(byte topAlpha)
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.5, 0),
+            EndPoint = new Point(0.5, 1),
+        };
+        brush.GradientStops.Add(new GradientStop
+        {
+            Offset = 0,
+            Color = Color.FromArgb(topAlpha, 0xFF, 0xFF, 0xFF),
+        });
+        brush.GradientStops.Add(new GradientStop
+        {
+            Offset = 1,
+            Color = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+        });
+        return brush;
+    }
+
+    static readonly LinearGradientBrush HoverBandBrush = BandBrush(0x33);
+    static readonly LinearGradientBrush ReorderBandBrush = BandBrush(0x4D);
+
+    int _hoverSlot = -1;
+
+    /**
+     * Highlights the column only while the pointer is over its header. The
+     * pointer position is converted to a column slot, and the band geometry is
+     * refreshed from the same widths the header uses, so it cannot lag behind
+     * a resize or float away from the column.
+     */
+    void OnTablePointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_reordering) return;
+
+        // Only the header area triggers the highlight.
+        var p = e.GetCurrentPoint(AccountsHeaderGrid).Position;
+        double contentX = p.X - AccountsHeaderGrid.Padding.Left;
+        if (p.Y < 0 || p.Y > AccountsHeaderGrid.ActualHeight ||
+            contentX < 0 || contentX > AccountsHeaderGrid.ActualWidth)
+        {
+            HideColumnBand();
+            return;
+        }
+
+        double x = 0;
+        for (int i = 0; i < AccountsHeaderGrid.ColumnDefinitions.Count; i++)
+        {
+            double width = AccountsHeaderGrid.ColumnDefinitions[i].ActualWidth;
+            if (contentX >= x && contentX < x + width)
+            {
+                if (i >= 3 && i < 3 + _order.Count && VisibleOf(IdAt(i - 3)))
+                    ShowColumnBand(i - 3);
+                else
+                    HideColumnBand();
+                return;
+            }
+            x += width;
+        }
+        HideColumnBand();
+    }
+
+    void ShowColumnBand(int slot)
+    {
+        _hoverSlot = slot;
+        ColumnBand.Background = HoverBandBrush;
+        ColumnBand.Visibility = Visibility.Visible;
+        RefreshColumnBand(DisplayedWidths(), ColNameWidth.ActualWidth);
+    }
+
+    /**
+     * Places the band over the hovered slot using the widths that are being
+     * applied right now. Called from the resize path as well, so the band moves
+     * together with the column while its divider is dragged.
+     */
+    void RefreshColumnBand(double[] widths, double nameWidth)
+    {
+        if (_hoverSlot < 0 || _hoverSlot >= _order.Count) return;
+
+        double x = 40 + (DashboardPrefs.ShowAvatar ? 40 : 0) + nameWidth;
+        for (int slot = 0; slot < _hoverSlot; slot++)
+            x += SlotWidth(_order[slot], widths);
+        double width = SlotWidth(_order[_hoverSlot], widths);
+
+        double height = ColumnBandLayer.ActualHeight > 0
+            ? ColumnBandLayer.ActualHeight
+            : AccountsHeaderGrid.ActualHeight + AccountsScroll.ActualHeight;
+
+        Canvas.SetLeft(ColumnBand, AccountsHeaderGrid.Padding.Left + x);
+        Canvas.SetTop(ColumnBand, 0);
+        ColumnBand.Width = Math.Max(0, width);
+        ColumnBand.Height = height;
+    }
+
+    void HideColumnBand()
+    {
+        if (_reordering) return;
+        _hoverSlot = -1;
+        ColumnBand.Visibility = Visibility.Collapsed;
+    }
+
+    /* ---------- drag a header to reorder columns ---------- */
+
+    string _reorderColumn;
+    FrameworkElement _reorderHeader;
+    double _reorderStartX;
+    double _reorderGrab;
+    bool _reordering;
+    bool _suppressHeaderTap;
+
+    void AttachColumnReorder()
+    {
+        foreach (var id in DashboardPrefs.OrderIds)
+            AttachReorder(HeaderOf(id), id);
+        AccountsHeaderGrid.PointerMoved += OnHeaderReorderMove;
+        AccountsHeaderGrid.PointerReleased += OnHeaderReorderEnd;
+        AccountsHeaderGrid.PointerCanceled += (_, _) => CancelReorder();
+    }
+
+    void AttachReorder(FrameworkElement header, string id)
+    {
+        header.PointerPressed += (s, e) =>
+        {
+            if (!e.GetCurrentPoint(header).Properties.IsLeftButtonPressed) return;
+            _reorderColumn = id;
+            _reorderHeader = header;
+            _reorderStartX = e.GetCurrentPoint(AccountsHeaderGrid).Position.X;
+            // Remember where inside the column the pointer grabbed it, so the
+            // silhouette follows the hand instead of jumping to the left edge.
+            _reorderGrab = _reorderStartX - AccountsHeaderGrid.Padding.Left -
+                ColumnLeft(SlotOf(id));
+            // A plain click still sorts: the press is deliberately not handled.
+            _suppressHeaderTap = false;
+        };
+    }
+
+    void OnHeaderReorderMove(object sender, PointerRoutedEventArgs e)
+    {
+        if (_reorderColumn == null) return;
+        if (!e.GetCurrentPoint(AccountsHeaderGrid).Properties.IsLeftButtonPressed)
+        {
+            CancelReorder();
+            return;
+        }
+
+        double x = e.GetCurrentPoint(AccountsHeaderGrid).Position.X;
+        if (!_reordering && Math.Abs(x - _reorderStartX) < 8) return;
+
+        if (!_reordering)
+        {
+            _reordering = true;
+            _reorderHeader?.CapturePointer(e.Pointer);
+            _hoverSlot = -1;
+            ShowColumnGhost(_reorderColumn);
+            ColumnBand.Visibility = Visibility.Collapsed;
+        }
+
+        ShowReorderBand(SlotAt(x), x);
+        e.Handled = true;
+    }
+
+    /** Left edge of a slot in header content coordinates (padding excluded). */
+    double ColumnLeft(int slot)
+    {
+        double x = 0;
+        for (int i = 0; i < 3 + slot; i++)
+            x += AccountsHeaderGrid.ColumnDefinitions[i].ActualWidth;
+        return x;
+    }
+
+    /** Slot (0 based) under the pointer, measured across columns 3..9. */
+    int SlotAt(double pointerX)
+    {
+        double contentX = pointerX - AccountsHeaderGrid.Padding.Left;
+        double x = 0;
+        for (int i = 0; i < 3; i++)
+            x += AccountsHeaderGrid.ColumnDefinitions[i].ActualWidth;
+        for (int slot = 0; slot < _order.Count; slot++)
+        {
+            double width = AccountsHeaderGrid.ColumnDefinitions[3 + slot].ActualWidth;
+            if (contentX < x + width / 2) return slot;
+            x += width;
+        }
+        return _order.Count - 1;
+    }
+
+    /** Glyph that represents a column in the drag silhouette. */
+    static string GlyphOf(string id) => id switch
+    {
+        "labels" => "\uE8EC",
+        "status" => "\uE930",
+        "activity" => "\uE9D9",
+        "last" => "\uE823",
+        "data" => "\uE8A5",
+        "tags" => "\uE7FC",
+        _ => "\uE734",
+    };
+
+    /** Prepares the translucent column silhouette shown while reordering. */
+    void ShowColumnGhost(string id)
+    {
+        var accent = AccentColor;
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.5, 0),
+            EndPoint = new Point(0.5, 1),
+        };
+        brush.GradientStops.Add(new GradientStop
+        {
+            Offset = 0,
+            Color = Color.FromArgb(0x59, accent.R, accent.G, accent.B),
+        });
+        brush.GradientStops.Add(new GradientStop
+        {
+            Offset = 1,
+            Color = Color.FromArgb(0x10, accent.R, accent.G, accent.B),
+        });
+        ColumnGhost.Background = brush;
+        ColumnGhost.BorderBrush = new SolidColorBrush(
+            Color.FromArgb(0xCC, accent.R, accent.G, accent.B));
+        ColumnGhostIcon.Glyph = GlyphOf(id);
+        ColumnGhostIcon.Foreground = new SolidColorBrush(Colors.White);
+        ColumnGhost.Visibility = Visibility.Visible;
+    }
+
+    /** Keeps the silhouette under the pointer, clamped to the table width. */
+    void MoveColumnGhost(double headerX)
+    {
+        double contentWidth = Math.Max(0, AccountsHeaderGrid.ActualWidth -
+            AccountsHeaderGrid.Padding.Left - AccountsHeaderGrid.Padding.Right);
+        double width = AccountsHeaderGrid.ColumnDefinitions[
+            3 + SlotOf(_reorderColumn)].ActualWidth;
+        if (width <= 0) width = DashboardPrefs.MinColumnWidth;
+
+        double left = headerX - AccountsHeaderGrid.Padding.Left - _reorderGrab;
+        left = Math.Clamp(left, 0, Math.Max(0, contentWidth - width));
+
+        double height = ColumnBandLayer.ActualHeight > 0
+            ? ColumnBandLayer.ActualHeight
+            : AccountsHeaderGrid.ActualHeight + AccountsScroll.ActualHeight;
+
+        Canvas.SetLeft(ColumnGhost, AccountsHeaderGrid.Padding.Left + left);
+        Canvas.SetTop(ColumnGhost, 0);
+        ColumnGhost.Width = width;
+        ColumnGhost.Height = height;
+    }
+
+    void ShowReorderBand(int slot, double pointerX)
+    {
+        int from = SlotOf(_reorderColumn);
+        double offsetX = ColumnLeft(slot);
+        double width = AccountsHeaderGrid.ColumnDefinitions[3 + slot].ActualWidth;
+        if (width <= 0) width = DashboardPrefs.MinColumnWidth;
+
+        double height = ColumnBandLayer.ActualHeight > 0
+            ? ColumnBandLayer.ActualHeight
+            : AccountsHeaderGrid.ActualHeight + AccountsScroll.ActualHeight;
+
+        // A soft gradient over the slot the column will take.
+        ColumnBand.Background = ReorderBandBrush;
+        Canvas.SetLeft(ColumnBand, AccountsHeaderGrid.Padding.Left + offsetX);
+        Canvas.SetTop(ColumnBand, 0);
+        ColumnBand.Width = width;
+        ColumnBand.Height = height;
+        ColumnBand.Visibility = Visibility.Visible;
+
+        // A crisp accent line on the edge where the column will land.
+        double boundary = slot < from
+            ? offsetX
+            : slot > from ? offsetX + width : offsetX;
+        DropLine.Background = new SolidColorBrush(AccentColor);
+        Canvas.SetLeft(DropLine, AccountsHeaderGrid.Padding.Left + boundary - 1);
+        Canvas.SetTop(DropLine, 0);
+        DropLine.Height = height;
+        DropLine.Visibility = Visibility.Visible;
+
+        MoveColumnGhost(pointerX);
+    }
+
+    void OnHeaderReorderEnd(object sender, PointerRoutedEventArgs e)
+    {
+        if (_reorderColumn == null) return;
+        var id = _reorderColumn;
+        bool moved = _reordering;
+
+        if (moved)
+        {
+            int target = SlotAt(e.GetCurrentPoint(AccountsHeaderGrid).Position.X);
+            _reordering = false;
+            _reorderHeader?.ReleasePointerCapture(e.Pointer);
+            _reorderColumn = null;
+            _reorderHeader = null;
+            _suppressHeaderTap = true;
+            HideReorderVisuals();
+            MoveColumn(id, target);
+            e.Handled = true;
+        }
+        else
+        {
+            _reorderColumn = null;
+            _reorderHeader = null;
+        }
+    }
+
+    void CancelReorder()
+    {
+        if (_reordering)
+        {
+            try { _reorderHeader?.ReleasePointerCaptures(); } catch { }
+        }
+        _reordering = false;
+        _reorderColumn = null;
+        _reorderHeader = null;
+        HideReorderVisuals();
+    }
+
+    void HideReorderVisuals()
+    {
+        _hoverSlot = -1;
+        ColumnGhost.Visibility = Visibility.Collapsed;
+        DropLine.Visibility = Visibility.Collapsed;
+        ColumnBand.Visibility = Visibility.Collapsed;
+        ColumnBand.Background = HoverBandBrush;
+    }
+
+    /** Moves a column to the slot it was dropped on and rebuilds the table. */
+    void MoveColumn(string id, int target)
+    {
+        int from = _order.IndexOf(id);
+        if (from < 0) return;
+        target = Math.Clamp(target, 0, _order.Count - 1);
+
+        _order.RemoveAt(from);
+        _order.Insert(target, id);
+        DashboardPrefs.SaveOrder(string.Join(",", _order));
+        ApplyColumnOrder();
+        ApplyColumnVisibility();
+        if (IsLoaded) Reload();
+    }
+
+    bool ConsumeHeaderTap()
+    {
+        if (!_suppressHeaderTap) return false;
+        _suppressHeaderTap = false;
+        return true;
+    }
+
     static FrameworkElement BuildSpacer() => new Border { Height = 8 };
+
+    /**
+     * Live activity of the account: the experience it is playing right now,
+     * "online" when it is only on the website, or how long ago it was seen.
+     */
+    FrameworkElement BuildAccountActivity(AccountInfo account)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+
+        string text;
+        string tooltip;
+        if (!string.IsNullOrWhiteSpace(account.ActivityGame))
+        {
+            text = account.ActivityGame;
+            tooltip = Strings.I.F("dash.activityInGame", account.ActivityGame);
+        }
+        else if (account.Online)
+        {
+            text = Strings.I["dash.activityOnline"];
+            tooltip = Strings.I["dash.activityOnline"];
+        }
+        else
+        {
+            text = LastSeenText(account.LastSeen);
+            tooltip = LastSeenExact(account.LastSeen);
+        }
+
+        panel.Children.Add(new Ellipse
+        {
+            Width = 7,
+            Height = 7,
+            Fill = (Brush)Application.Current.Resources[account.Online ? "AppSuccess" : "AppMuted"],
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = text,
+            Foreground = account.Online ? TextBrush : MutedBrush,
+            FontSize = 13.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+
+        ToolTipService.SetToolTip(panel, tooltip);
+        return panel;
+    }
+
+    /** Short relative time for the activity column: just now, 5 min, 3 h, 2 d. */
+    static string LastSeenText(string iso)
+    {
+        if (!TryParseSeen(iso, out var when)) return Strings.I["dash.offline"];
+        var delta = DateTimeOffset.UtcNow - when;
+        if (delta < TimeSpan.Zero) delta = TimeSpan.Zero;
+
+        var s = Strings.I;
+        if (delta.TotalMinutes < 1) return s["dash.activityNow"];
+        if (delta.TotalMinutes < 60) return s.F("dash.activityMin", (int)delta.TotalMinutes);
+        if (delta.TotalHours < 24) return s.F("dash.activityHour", (int)delta.TotalHours);
+        if (delta.TotalDays < 7) return s.F("dash.activityDay", (int)delta.TotalDays);
+        return when.ToLocalTime().ToString("dd.MM.yyyy");
+    }
+
+    /** Absolute last-seen time for the tooltip; "—" when it was never recorded. */
+    static string LastSeenExact(string iso) =>
+        TryParseSeen(iso, out var when)
+            ? Strings.I.F("dash.activitySeen", when.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+            : "—";
+
+    static bool TryParseSeen(string iso, out DateTimeOffset when) =>
+        DateTimeOffset.TryParse(iso ?? "",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+            System.Globalization.DateTimeStyles.AdjustToUniversal, out when);
+
+    /** Activity sorting: online accounts first, then the most recently seen. */
+    static DateTimeOffset LastSeenKey(AccountInfo account) =>
+        TryParseSeen(account.LastSeen, out var when) ? when : DateTimeOffset.MinValue;
 
     /**
      * Tag column of the main accounts table. Only shown in games mode: one
@@ -886,19 +1660,19 @@ public sealed partial class DashboardView : UserControl
     }
 
     /** Round cached avatar with a neutral placeholder until the image arrives. */
-    FrameworkElement BuildAccountAvatar(AccountInfo account)
+    FrameworkElement BuildAccountAvatar(AccountInfo account, double size = 26, double right = 8)
     {
         var frame = new Border
         {
-            Width = 26,
-            Height = 26,
-            CornerRadius = new CornerRadius(13),
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size / 2),
             Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x1A, 0x1C, 0x24)),
             BorderBrush = SubtleBrush,
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 0, right, 0),
         };
 
         var path = AvatarCatalog.PathFor(account.AvatarFile);
@@ -915,7 +1689,7 @@ public sealed partial class DashboardView : UserControl
             frame.Child = new FontIcon
             {
                 Glyph = "\uE77B",
-                FontSize = 14,
+                FontSize = Math.Round(size * 0.54),
                 Foreground = MutedBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -927,7 +1701,7 @@ public sealed partial class DashboardView : UserControl
     /** Login only; the main table renders labels in their own column. */
     FrameworkElement BuildAccountNamePlain(AccountInfo account)
     {
-        return new TextBlock
+        var name = new TextBlock
         {
             Text = string.IsNullOrEmpty(account.Name) ? "—" : account.Name,
             Foreground = TextBrush,
@@ -936,6 +1710,20 @@ public sealed partial class DashboardView : UserControl
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0, 0, 10, 0),
         };
+        AttachTrimTooltip(name);
+        return name;
+    }
+
+    /**
+     * Tooltip with the full value, shown only when the column is too narrow
+     * and the ellipsis actually cuts the text.
+     */
+    static void AttachTrimTooltip(TextBlock text)
+    {
+        void Refresh() => ToolTipService.SetToolTip(
+            text, text.IsTextTrimmed ? text.Text : null);
+        text.SizeChanged += (_, _) => Refresh();
+        text.Loaded += (_, _) => Refresh();
     }
 
     /**
@@ -1237,33 +2025,20 @@ public sealed partial class DashboardView : UserControl
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowAvatar ? new GridLength(40) : new GridLength(0),
-        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
             Width = new GridLength(1, GridUnitType.Star),
             MinWidth = MinNameWidth,
         });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DashboardPrefs.WidthLabels) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
+        // Optional columns follow the same order as the header.
+        foreach (var id in _order)
         {
-            Width = DashboardPrefs.ShowStatus ? new GridLength(DashboardPrefs.WidthStatus) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowLast ? new GridLength(DashboardPrefs.WidthLast) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowData ? new GridLength(DashboardPrefs.WidthData) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.GameMode ? new GridLength(DashboardPrefs.WidthTags) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = id == "star" ? new GridLength(StarWidth) : new GridLength(0),
+            });
+        }
         _rowGrids.Add(grid);
 
         // Checkbox
@@ -1290,83 +2065,16 @@ public sealed partial class DashboardView : UserControl
         Grid.SetColumn(box, 0);
         grid.Children.Add(box);
 
-        if (DashboardPrefs.ShowAvatar)
-        {
-            var avatar = BuildAccountAvatar(account);
-            Grid.SetColumn(avatar, 1);
-            grid.Children.Add(avatar);
-        }
+        var avatar = BuildAccountAvatar(account);
+        Grid.SetColumn(avatar, 1);
+        grid.Children.Add(avatar);
 
         var name = BuildAccountNamePlain(account);
         Grid.SetColumn(name, 2);
         grid.Children.Add(name);
 
-        var labelsCell = BuildAccountLabels(account);
-        Grid.SetColumn(labelsCell, 3);
-        grid.Children.Add(labelsCell);
-
-        if (DashboardPrefs.ShowStatus)
-        {
-            var status = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            status.Children.Add(new Ellipse
-            {
-                Width = 7,
-                Height = 7,
-                Fill = (Brush)Application.Current.Resources[account.Online ? "AppSuccess" : "AppMuted"],
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            status.Children.Add(new TextBlock
-            {
-                Text = Strings.I[account.Online ? "dash.online" : "dash.offline"],
-                Foreground = TextBrush,
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            Grid.SetColumn(status, 4);
-            grid.Children.Add(status);
-        }
-
-        if (DashboardPrefs.ShowLast)
-        {
-            var last = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
-                Foreground = MutedBrush,
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            Grid.SetColumn(last, 5);
-            grid.Children.Add(last);
-        }
-
-        if (DashboardPrefs.ShowData)
-        {
-            var data = new TextBlock
-            {
-                Text = Strings.I[account.DataOk ? "dash.dataOk" : "dash.dataOld"],
-                Foreground = (Brush)Application.Current.Resources[account.DataOk ? "AppSuccess" : "AppWarning"],
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            Grid.SetColumn(data, 6);
-            grid.Children.Add(data);
-        }
-
-        if (DashboardPrefs.GameMode)
-        {
-            var tags = BuildAccountTags(account);
-            Grid.SetColumn(tags, 7);
-            grid.Children.Add(tags);
-        }
+        // The table keeps only the core format: avatar, username, favourite.
+        // Everything else lives in the account details block in the sidebar.
 
         // Favourite: star in the last column.
         var star = new Border
@@ -1392,7 +2100,7 @@ public sealed partial class DashboardView : UserControl
             Vault.Save();
             Reload();
         };
-        Grid.SetColumn(star, 7);
+        Grid.SetColumn(star, 3 + SlotOf("star"));
         grid.Children.Add(star);
 
         var row = new Border
@@ -1876,6 +2584,8 @@ public sealed partial class DashboardView : UserControl
                 acc.LastPlaceId = pid;
                 acc.LastJobId = jobId;
                 acc.LastGameName = label;
+                acc.ActivityGame = label;
+                acc.ActivityPlaceId = pid ?? "";
                 acc.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
                 Roblox.RegisterLaunch(acc);
                 Status(Strings.I.F("dash.launching", acc.Name, label), "success");
@@ -1904,6 +2614,8 @@ public sealed partial class DashboardView : UserControl
             {
                 Roblox.Launch(acc, null, null, null, homeMode: true);
                 acc.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                acc.ActivityGame = "";
+                acc.ActivityPlaceId = "";
                 Roblox.RegisterLaunch(acc);
             });
             Status(Strings.I.F("dash.launcherStarted", acc.Name), "success");
@@ -2526,17 +3238,23 @@ public sealed partial class DashboardView : UserControl
 
     void OnCloseGameDetail(object sender, RoutedEventArgs e) => CloseGameDetail();
 
-    /** Mirrors the main table header: optional columns follow Settings. */
+    /** The game account table uses the same fixed format as the main one. */
     void ApplyGameColumnVisibility()
     {
-        ApplyFixedColumn(GameColAvatarWidth, GameColAvatar, DashboardPrefs.ShowAvatar, 40);
-        ApplyColumn(GameColStatusWidth, GameHeaderStatus, DashboardPrefs.ShowStatus, 16);
-        ApplyColumn(GameColLastWidth, GameHeaderLast, DashboardPrefs.ShowLast, 25);
-        ApplyColumn(GameColDataWidth, GameHeaderData, DashboardPrefs.ShowData, 25);
+        ApplyFixedColumn(GameColAvatarWidth, GameColAvatar, true, 40);
+        GameColAvatar.Visibility = Visibility.Visible;
+        GameColNameWidth.Width = new GridLength(1, GridUnitType.Star);
+        GameColStatusWidth.Width = new GridLength(0);
+        GameColLastWidth.Width = new GridLength(0);
+        GameColDataWidth.Width = new GridLength(0);
+        GameColTagWidth.Width = new GridLength(0);
+        GameHeaderStatus.Visibility = Visibility.Collapsed;
+        GameHeaderLast.Visibility = Visibility.Collapsed;
+        GameHeaderData.Visibility = Visibility.Collapsed;
+        GameColTag.Visibility = Visibility.Collapsed;
+        GameHeaderName.Visibility = Visibility.Visible;
 
-        if (!DashboardPrefs.ShowStatus && _gameSortColumn == "status") _gameSortColumn = "name";
-        if (!DashboardPrefs.ShowLast && _gameSortColumn == "last") _gameSortColumn = "name";
-        if (!DashboardPrefs.ShowData && _gameSortColumn == "data") _gameSortColumn = "name";
+        _gameSortColumn = "name";
         UpdateGameSortIcons();
     }
 
@@ -2568,6 +3286,7 @@ public sealed partial class DashboardView : UserControl
         GamePanelCount.Text = Strings.I.F("dash.gameAccountsCount", accounts.Count);
 
         UpdateGameControls();
+        UpdateGameAccountDetails();
         EnsureAvatars(accounts);
     }
 
@@ -2721,24 +3440,18 @@ public sealed partial class DashboardView : UserControl
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = DashboardPrefs.ShowAvatar ? new GridLength(40) : new GridLength(0),
+            Width = new GridLength(1, GridUnitType.Star),
+            MinWidth = MinNameWidth,
         });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowStatus ? new GridLength(16, GridUnitType.Star) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowLast ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = DashboardPrefs.ShowData ? new GridLength(25, GridUnitType.Star) : new GridLength(0),
-        });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16, GridUnitType.Star) });
+        // Reserved slots for the optional columns stay at zero width; the
+        // fixed format keeps only checkbox, avatar, username and favourite.
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
 
         // Checkbox
@@ -2765,79 +3478,13 @@ public sealed partial class DashboardView : UserControl
         Grid.SetColumn(box, 0);
         grid.Children.Add(box);
 
-        if (DashboardPrefs.ShowAvatar)
-        {
-            var avatar = BuildAccountAvatar(account);
-            Grid.SetColumn(avatar, 1);
-            grid.Children.Add(avatar);
-        }
+        var avatar = BuildAccountAvatar(account);
+        Grid.SetColumn(avatar, 1);
+        grid.Children.Add(avatar);
 
-        var name = BuildAccountName(account);
+        var name = BuildAccountNamePlain(account);
         Grid.SetColumn(name, 2);
         grid.Children.Add(name);
-
-        if (DashboardPrefs.ShowStatus)
-        {
-            var status = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            status.Children.Add(new Ellipse
-            {
-                Width = 7,
-                Height = 7,
-                Fill = (Brush)Application.Current.Resources[account.Online ? "AppSuccess" : "AppMuted"],
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            status.Children.Add(new TextBlock
-            {
-                Text = Strings.I[account.Online ? "dash.online" : "dash.offline"],
-                Foreground = TextBrush,
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            Grid.SetColumn(status, 3);
-            grid.Children.Add(status);
-        }
-
-        if (DashboardPrefs.ShowLast)
-        {
-            var last = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(account.LastOnline) ? "—" : account.LastOnline,
-                Foreground = MutedBrush,
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            Grid.SetColumn(last, 4);
-            grid.Children.Add(last);
-        }
-
-        if (DashboardPrefs.ShowData)
-        {
-            var data = new TextBlock
-            {
-                Text = Strings.I[account.DataOk ? "dash.dataOk" : "dash.dataOld"],
-                Foreground = (Brush)Application.Current.Resources[account.DataOk ? "AppSuccess" : "AppWarning"],
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-            Grid.SetColumn(data, 5);
-            grid.Children.Add(data);
-        }
-
-        // Game tag column: the same 4-character badge as elsewhere.
-        var chip = TagBadge.Create(game);
-        chip.Margin = new Thickness(0, 0, 10, 0);
-        Grid.SetColumn(chip, 6);
-        grid.Children.Add(chip);
 
         // Favourite: star in the last column.
         var star = new Border
@@ -3091,6 +3738,8 @@ public sealed partial class DashboardView : UserControl
                 account.LastPlaceId = game.PlaceId;
                 account.LastJobId = null;
                 account.LastGameName = game.Name;
+                account.ActivityGame = game.Name;
+                account.ActivityPlaceId = game.PlaceId ?? "";
                 account.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
                 Roblox.RegisterLaunch(account);
             });
@@ -3131,6 +3780,8 @@ public sealed partial class DashboardView : UserControl
                 account.LastPlaceId = game.PlaceId;
                 account.LastJobId = null;
                 account.LastGameName = game.Name;
+                account.ActivityGame = game.Name;
+                account.ActivityPlaceId = game.PlaceId ?? "";
                 account.LastOnline = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
                 Roblox.RegisterLaunch(account);
             });

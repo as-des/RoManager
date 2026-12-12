@@ -5,7 +5,7 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>RoManager.App</RootNamespace>
     <AssemblyName>RoManager</AssemblyName>
-    <Version>0.06</Version>
+    <Version>0.07</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\app.ico</ApplicationIcon>
     <Platforms>x64</Platforms>

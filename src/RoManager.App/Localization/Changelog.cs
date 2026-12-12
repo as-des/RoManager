@@ -15,6 +15,27 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
+        new("0.07", "12 декабря 2026", "December 12, 2026",
+            new[]
+            {
+                "Список аккаунтов стал компактнее: в таблице остались чекбокс, аватар, имя и избранное, а остальные данные переехали в карточку «Информация об аккаунте» справа.",
+                "Карточка сведений растягивается по высоте списка, длинные значения прокручиваются внутри неё и сбрасываются наверх при смене аккаунта.",
+                "В режиме игры список аккаунтов приведён к тому же формату, а «Подключиться к игре» стала иконкой рядом с «Добавить».",
+                "У выбранного аккаунта игры появилась такая же карточка с подробностями.",
+                "Пометки в настройках собраны в контейнер: каждая — мини-блок с кнопкой удаления, они переносятся по строкам и прокручиваются, не удлиняя страницу.",
+                "Поле ввода пометки и кнопка «Добавить» выровнены по высоте.",
+                "Версия обновлена до 0.07.",
+            },
+            new[]
+            {
+                "The account list is more compact: the table keeps only the checkbox, avatar, username and favourite; the rest moved to the Account details card on the right.",
+                "The details card stretches to the height of the list, long values scroll inside it, and its scroll resets when the selection changes.",
+                "In games mode the account list uses the same compact format, and Connect to game is now an icon next to Add.",
+                "The selected game account gets the same details card.",
+                "Settings labels now live in one container: each is a mini-block with a delete button, wraps across rows and scrolls without stretching the page.",
+                "The label input and the Add button are aligned by height.",
+                "Version bumped to 0.07.",
+            }),
         new("0.06", "8 декабря 2026", "December 8, 2026",
             new[]
             {
