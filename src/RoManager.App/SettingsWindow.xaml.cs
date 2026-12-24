@@ -123,14 +123,6 @@ public sealed partial class SettingsWindow : Window
         AccentLabel.Text = s["settings.accent"];
         AccentHint.Text = s["settings.accentHint"];
 
-        ColumnsTitle.Text = s["settings.columns"].ToUpperInvariant();
-        ShowStatusColumnCheck.Content = s["settings.colStatus"];
-        ShowActivityColumnCheck.Content = s["settings.colActivity"];
-        ShowLastColumnCheck.Content = s["settings.colLast"];
-        ShowDataColumnCheck.Content = s["settings.colData"];
-        ShowAvatarColumnCheck.Content = s["settings.colAvatar"];
-        ColumnsHint.Text = s["settings.columnsHint"];
-
         LabelsTitle.Text = s["settings.labelsTitle"].ToUpperInvariant();
         LabelsHint.Text = s["settings.labelsHint"];
         LabelInput.PlaceholderText = s["settings.labelPlaceholder"];
@@ -437,37 +429,22 @@ public sealed partial class SettingsWindow : Window
     void LoadColumnSettings()
     {
         _loadingColumns = true;
-        ShowStatusColumnCheck.IsChecked = DashboardPrefs.ShowStatus;
-        ShowActivityColumnCheck.IsChecked = DashboardPrefs.ShowActivity;
-        ShowLastColumnCheck.IsChecked = DashboardPrefs.ShowLast;
-        ShowDataColumnCheck.IsChecked = DashboardPrefs.ShowData;
-        ShowAvatarColumnCheck.IsChecked = DashboardPrefs.ShowAvatar;
         GameModeCheck.IsChecked = DashboardPrefs.GameMode;
         _loadingColumns = false;
     }
 
-    /** Column visibility and the games mode apply immediately and survive a restart. */
-    void OnColumnToggled(object sender, RoutedEventArgs e)
-    {
-        if (_loadingColumns) return;
-        DashboardPrefs.Save(
-            ShowStatusColumnCheck.IsChecked == true,
-            ShowActivityColumnCheck.IsChecked == true,
-            ShowLastColumnCheck.IsChecked == true,
-            ShowDataColumnCheck.IsChecked == true,
-            ShowAvatarColumnCheck.IsChecked == true,
-            GameModeCheck.IsChecked == true);
-    }
-
+    /** The games mode applies immediately and survives a restart. */
     void OnGameModeToggled(object sender, RoutedEventArgs e)
     {
         if (_loadingColumns) return;
+        // The table has a fixed format, so the old column switches keep their
+        // stored values only for config compatibility.
         DashboardPrefs.Save(
-            ShowStatusColumnCheck.IsChecked == true,
-            ShowActivityColumnCheck.IsChecked == true,
-            ShowLastColumnCheck.IsChecked == true,
-            ShowDataColumnCheck.IsChecked == true,
-            ShowAvatarColumnCheck.IsChecked == true,
+            DashboardPrefs.ShowStatus,
+            DashboardPrefs.ShowActivity,
+            DashboardPrefs.ShowLast,
+            DashboardPrefs.ShowData,
+            DashboardPrefs.ShowAvatar,
             GameModeCheck.IsChecked == true);
     }
 

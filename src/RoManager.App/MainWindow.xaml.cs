@@ -58,6 +58,14 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        // Dashboard hotkeys are handled on preview so focused text boxes and
+        // buttons do not swallow them before the dashboard sees the key.
+        Root.PreviewKeyDown += (_, e) =>
+        {
+            if (ChangelogOverlay.Visibility == Visibility.Visible) return;
+            if (ContentHost.Content is DashboardView dashboard) dashboard.HandleKey(e);
+        };
+
         ChangelogBar.Attach(ChangelogScroll);
         Root.SizeChanged += (_, _) => UpdateNoticeInset();
         UpdateNoticeInset();

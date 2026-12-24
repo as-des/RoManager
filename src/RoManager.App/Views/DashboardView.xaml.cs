@@ -165,20 +165,21 @@ public sealed partial class DashboardView : UserControl
         SearchBox.PlaceholderText = s["dash.search"];
         LogoutButton.Content = s["dash.logout"];
 
-        ToolTipService.SetToolTip(RefreshButton, s["dash.refresh"]);
-        ToolTipService.SetToolTip(DeleteButton, s["dash.delete"]);
-        ToolTipService.SetToolTip(DashboardSettingsButton, s["landing.settings"]);
-        ToolTipService.SetToolTip(SearchBox, s["dash.search"]);
+        ToolTipService.SetToolTip(RefreshButton, s["dash.refresh"] + " (F5)");
+        ToolTipService.SetToolTip(DeleteButton, s["dash.delete"] + " (Del)");
+        ToolTipService.SetToolTip(DashboardSettingsButton, s["landing.settings"] + " (Ctrl+,)");
+        ToolTipService.SetToolTip(SearchBox, s["dash.search"] + " (Ctrl+F)");
         ToolTipService.SetToolTip(AddGameButton, s["dash.addGame"]);
         ToolTipService.SetToolTip(SelectGamesButton, s["dash.gameSelectMode"]);
         ToolTipService.SetToolTip(DeleteSelectedGamesButton, s["dash.gamesDelete"]);
-        ToolTipService.SetToolTip(GameRefreshButton, s["dash.gameRefresh"]);
+        ToolTipService.SetToolTip(GameRefreshButton, s["dash.gameRefresh"] + " (F5)");
         ToolTipService.SetToolTip(GameUnbindButton, s["dash.gameUnbind"]);
         ToolTipService.SetToolTip(TagFilterButton, s["dash.tagFilter"]);
 
         GamesTab.Content = s["dash.tabGames"];
         AccountsTab.Content = s["dash.tabAccounts"];
         GameSearchBox.PlaceholderText = s["dash.gamesSearch"];
+        ToolTipService.SetToolTip(GameSearchBox, s["dash.gamesSearch"] + " (Ctrl+F)");
         AddGameText.Text = s["dash.addGame"];
         GameAddAccountText.Text = s["dash.add"];
         ToolTipService.SetToolTip(GameAddAccountButton, s["dash.gameAddAccount"]);
@@ -188,6 +189,7 @@ public sealed partial class DashboardView : UserControl
         ToolTipService.SetToolTip(GameConnectButton, s["dash.gameConnect"]);
         GameAccountsEmpty.Text = s["dash.gameNoAccounts"];
         GameAccountSearchBox.PlaceholderText = s["dash.gameAccountsSearch"];
+        ToolTipService.SetToolTip(GameAccountSearchBox, s["dash.gameAccountsSearch"] + " (Ctrl+F)");
         ToolTipService.SetToolTip(GameHeaderName, s["dash.colAccount"]);
         ToolTipService.SetToolTip(GameHeaderStatus, s["dash.colStatus"]);        ToolTipService.SetToolTip(GameHeaderLast, s["dash.colLast"]);
         ToolTipService.SetToolTip(GameHeaderData, s["dash.colData"]);
@@ -2182,6 +2184,7 @@ public sealed partial class DashboardView : UserControl
     /** Clicking an empty spot in the account panel clears the selection. */
     void OnAccountsPanelTapped(object sender, TappedRoutedEventArgs e)
     {
+        FocusSelf();
         if (_selected.Count == 0) return;
 
         _selected.Clear();
@@ -2199,7 +2202,9 @@ public sealed partial class DashboardView : UserControl
     }
 
     void OnRowTapped(long id, int index)
-    {        bool additive = IsCtrlDown();
+    {
+        FocusSelf();
+        bool additive = IsCtrlDown();
         bool range = IsShiftDown();
 
         if (additive)
@@ -2260,6 +2265,374 @@ public sealed partial class DashboardView : UserControl
         }
         CoreHost.PushStatus(Strings.I.F("dash.selectedMany", _selected.Count), "idle");
     }
+
+    /* ---------- keyboard shortcuts ---------- */
+
+    /**
+     * Dashboard hotkeys, forwarded from the main window's preview key handler:
+     * Ctrl+F search, Ctrl+, settings, F5 refresh, Esc back/clear,
+     * arrows move the cursor, Space toggles, Ctrl+A selects all,
+     * Enter launches/connects, Ctrl+D toggles favourite, Delete removes.
+     */
+    public void HandleKey(KeyRoutedEventArgs e)
+    {
+        if (ModalOverlay.Visibility == Visibility.Visible)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                CloseModal();
+            }
+            return;
+        }
+        if (_dialogOpen) return;
+
+        bool ctrl = IsCtrlDown();
+        bool textInput = IsTextInputFocused();
+
+        if (ctrl && e.Key == VirtualKey.F)
+        {
+            e.Handled = true;
+            FocusActiveSearch();
+            return;
+        }
+        if (ctrl && (int)e.Key == 188) // VK_OEM_COMMA
+        {
+            e.Handled = true;
+            SettingsRequested?.Invoke();
+            return;
+        }
+        if (e.Key == VirtualKey.F5)
+        {
+            e.Handled = true;
+            RefreshActive();
+            return;
+        }
+        if (e.Key == VirtualKey.Escape)
+        {
+            if (HandleEscape()) e.Handled = true;
+            return;
+        }
+
+        bool gameDetail = GamesPage.Visibility == Visibility.Visible &&
+                          GameDetailPage.Visibility == Visibility.Visible;
+        bool gamesShelf = GamesPage.Visibility == Visibility.Visible && !gameDetail;
+        bool accountsPage = DashBody.Visibility == Visibility.Visible;
+
+        // Down from a search box drops the cursor into the list below it.
+        if (textInput && e.Key == VirtualKey.Down && IsSearchBoxFocused())
+        {
+            FocusSelf();
+            textInput = false;
+        }
+        if (textInput) return;
+
+        if (gamesShelf)
+        {
+            if (e.Key == VirtualKey.Delete && _gamesSelectMode && _gameSelected.Count > 0)
+            {
+                e.Handled = true;
+                OnDeleteSelectedGames(DeleteSelectedGamesButton, null);
+            }
+            return;
+        }
+
+        if (gameDetail)
+        {
+            if (ctrl && e.Key == VirtualKey.A)
+            {
+                e.Handled = true;
+                SelectAllGameAccounts();
+            }
+            else if (e.Key == VirtualKey.Up) { e.Handled = true; MoveGameCursor(-1); }
+            else if (e.Key == VirtualKey.Down) { e.Handled = true; MoveGameCursor(1); }
+            else if (e.Key == VirtualKey.Space) { e.Handled = true; ToggleGameCursor(); }
+            else if (e.Key == VirtualKey.Enter && _gameAccountSelected.Count == 1)
+            {
+                e.Handled = true;
+                _ = ConnectGameAccountAsync();
+            }
+            else if (ctrl && e.Key == VirtualKey.D) { e.Handled = true; ToggleFavorite(_gameAccountSelected); }
+            else if (e.Key == VirtualKey.Delete && _gameAccountSelected.Count > 0)
+            {
+                e.Handled = true;
+                OnUnbindGameAccounts(GameUnbindButton, null);
+            }
+            return;
+        }
+
+        if (!accountsPage) return;
+
+        if (ctrl && e.Key == VirtualKey.A)
+        {
+            e.Handled = true;
+            SelectAllAccounts();
+        }
+        else if (e.Key == VirtualKey.Up) { e.Handled = true; MoveAccountCursor(-1); }
+        else if (e.Key == VirtualKey.Down) { e.Handled = true; MoveAccountCursor(1); }
+        else if (e.Key == VirtualKey.Space) { e.Handled = true; ToggleAccountCursor(); }
+        else if (e.Key == VirtualKey.Enter && _selected.Count == 1)
+        {
+            e.Handled = true;
+            LaunchSelected();
+        }
+        else if (ctrl && e.Key == VirtualKey.D) { e.Handled = true; ToggleFavorite(_selected); }
+        else if (e.Key == VirtualKey.Delete && _selected.Count > 0)
+        {
+            e.Handled = true;
+            OnDeleteAccounts(DeleteButton, null);
+        }
+    }
+
+    void FocusSelf() => Focus(FocusState.Programmatic);
+
+    object FocusedElement()
+    {
+        var root = XamlRoot;
+        return root == null ? null : FocusManager.GetFocusedElement(root);
+    }
+
+    bool IsTextInputFocused()
+    {
+        var focused = FocusedElement() as DependencyObject;
+        for (int depth = 0; depth < 4 && focused != null; depth++)
+        {
+            if (focused is TextBox || focused is PasswordBox ||
+                focused is RichEditBox || focused is AutoSuggestBox)
+                return true;
+            try { focused = VisualTreeHelper.GetParent(focused); }
+            catch { focused = null; }
+        }
+        return false;
+    }
+
+    bool IsSearchBoxFocused()
+    {
+        var focused = FocusedElement();
+        return ReferenceEquals(focused, SearchBox) ||
+               ReferenceEquals(focused, GameSearchBox) ||
+               ReferenceEquals(focused, GameAccountSearchBox);
+    }
+
+    void FocusActiveSearch()
+    {
+        if (GamesPage.Visibility == Visibility.Visible)
+        {
+            if (GameDetailPage.Visibility == Visibility.Visible)
+            {
+                GameAccountSearchBox.Focus(FocusState.Programmatic);
+                GameAccountSearchBox.SelectAll();
+            }
+            else
+            {
+                GameSearchBox.Focus(FocusState.Programmatic);
+                GameSearchBox.SelectAll();
+            }
+            return;
+        }
+        SearchBox.Focus(FocusState.Programmatic);
+        SearchBox.SelectAll();
+    }
+
+    void RefreshActive()
+    {
+        if (GamesPage.Visibility == Visibility.Visible)
+        {
+            if (GameDetailPage.Visibility == Visibility.Visible && GameRefreshButton.IsEnabled)
+                OnRefreshGame(GameRefreshButton, null);
+            return;
+        }
+        if (_selected.Count != 1)
+        {
+            Status(Strings.I["dash.refreshHint"], "idle");
+            return;
+        }
+        OnRefreshAccount(RefreshButton, null);
+    }
+
+    /** Esc: modal, tag popup, detail selection/page, shelf select mode, search, filters. */
+    bool HandleEscape()
+    {
+        if (GamesPage.Visibility == Visibility.Visible)
+        {
+            if (GameDetailPage.Visibility == Visibility.Visible)
+            {
+                // The private server link field cancels its own edit on Esc.
+                if (PrivateEditing) return false;
+                if (_gameAccountSelected.Count > 0)
+                {
+                    _gameAccountSelected.Clear();
+                    _gameLastIndex = -1;
+                    ReloadGameAccounts();
+                    return true;
+                }
+                CloseGameDetail();
+                return true;
+            }
+            if (_gamesSelectMode)
+            {
+                ExitGameSelection();
+                ReloadGames();
+                return true;
+            }
+            if (!string.IsNullOrEmpty(GameSearchBox.Text))
+            {
+                GameSearchBox.Text = "";
+                return true;
+            }
+            return false;
+        }
+
+        if (_tagFilterPopup is { IsOpen: true })
+        {
+            CloseTagFilter();
+            return true;
+        }
+        if (_selected.Count > 0)
+        {
+            _selected.Clear();
+            _lastIndex = -1;
+            if (_manageMode != null)
+            {
+                _manageMode = null;
+                _animateManageCollapse = true;
+            }
+            UpdateStatusText();
+            Reload();
+            return true;
+        }
+        if (!string.IsNullOrEmpty(SearchBox.Text))
+        {
+            SearchBox.Text = "";
+            return true;
+        }
+        if (_tagFilter.Count > 0 || _labelFilter.Count > 0)
+        {
+            _tagFilter.Clear();
+            _labelFilter.Clear();
+            UpdateTagFilterButton();
+            Reload();
+            return true;
+        }
+        return false;
+    }
+
+    void SelectAllAccounts()
+    {
+        if (_view.Count == 0) return;
+        _selected.Clear();
+        foreach (var a in _view) _selected.Add(a.Id);
+        _lastIndex = _view.Count - 1;
+        UpdateStatusText();
+        Reload();
+    }
+
+    void SelectAllGameAccounts()
+    {
+        if (_gameView.Count == 0) return;
+        foreach (var a in _gameView) _gameAccountSelected.Add(a.Id);
+        _gameLastIndex = _gameView.Count - 1;
+        ReloadGameAccounts();
+    }
+
+    void MoveAccountCursor(int delta)
+    {
+        if (_view.Count == 0) return;
+        int current = _lastIndex;
+        if (current < 0 || current >= _view.Count)
+        {
+            current = _selected.Count == 1
+                ? _view.FindIndex(a => a.Id == _selected.First())
+                : -1;
+        }
+        int next = current < 0
+            ? (delta > 0 ? 0 : _view.Count - 1)
+            : Math.Clamp(current + delta, 0, _view.Count - 1);
+        long id = _view[next].Id;
+        if (next == current && _selected.Count == 1 && _selected.Contains(id)) return;
+
+        _selected.Clear();
+        _selected.Add(id);
+        _lastIndex = next;
+        UpdateStatusText();
+        Reload();
+        BringRowIntoView(AccountList, AccountsScroll, id);
+    }
+
+    void ToggleAccountCursor()
+    {
+        if (_lastIndex < 0 || _lastIndex >= _view.Count) return;
+        long id = _view[_lastIndex].Id;
+        if (!_selected.Remove(id)) _selected.Add(id);
+        if (_selected.Count != 1)
+        {
+            if (_manageMode != null) _animateManageCollapse = true;
+            _manageMode = null;
+        }
+        UpdateStatusText();
+        Reload();
+    }
+
+    void MoveGameCursor(int delta)
+    {
+        if (_gameView.Count == 0) return;
+        int current = _gameLastIndex;
+        if (current < 0 || current >= _gameView.Count)
+        {
+            current = _gameAccountSelected.Count == 1
+                ? _gameView.FindIndex(a => a.Id == _gameAccountSelected.First())
+                : -1;
+        }
+        int next = current < 0
+            ? (delta > 0 ? 0 : _gameView.Count - 1)
+            : Math.Clamp(current + delta, 0, _gameView.Count - 1);
+        long id = _gameView[next].Id;
+        if (next == current && _gameAccountSelected.Count == 1 && _gameAccountSelected.Contains(id)) return;
+
+        _gameAccountSelected.Clear();
+        _gameAccountSelected.Add(id);
+        _gameLastIndex = next;
+        ReloadGameAccounts();
+        BringRowIntoView(GameAccountList, GameTableScroll, id);
+    }
+
+    void ToggleGameCursor()
+    {
+        if (_gameLastIndex < 0 || _gameLastIndex >= _gameView.Count) return;
+        long id = _gameView[_gameLastIndex].Id;
+        if (!_gameAccountSelected.Remove(id)) _gameAccountSelected.Add(id);
+        ReloadGameAccounts();
+    }
+
+    void ToggleFavorite(IEnumerable<long> ids)
+    {
+        var accounts = ids.Select(Vault.Find).Where(a => a != null).ToList();
+        if (accounts.Count == 0) return;
+        bool allFavorite = accounts.All(a => a.Favorite);
+        foreach (var a in accounts) a.Favorite = !allFavorite;
+        Vault.Save();
+        Reload();
+        if (_openGameId != null) ReloadGameAccounts();
+    }
+
+    /** Keeps the cursor row visible inside its list without animating on key repeats. */
+    void BringRowIntoView(StackPanel list, ScrollViewer scroll, long id) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var row = list.Children.OfType<FrameworkElement>()
+                .FirstOrDefault(c => c.Tag is long value && value == id);
+            if (row == null || scroll.ViewportHeight <= 0 || row.ActualHeight <= 0) return;
+
+            double top = row.TransformToVisual(list).TransformPoint(new Point(0, 0)).Y;
+            double bottom = top + row.ActualHeight;
+            double viewTop = scroll.VerticalOffset;
+            double viewBottom = viewTop + scroll.ViewportHeight;
+            const double pad = 6;
+            if (top < viewTop + pad)
+                scroll.ChangeView(null, Math.Max(0, top - pad), null, true);
+            else if (bottom > viewBottom - pad)
+                scroll.ChangeView(null, bottom - scroll.ViewportHeight + pad, null, true);
+        });
 
     static readonly SolidColorBrush ManageTitleActive = new(Color.FromArgb(0xFF, 0x88, 0x88, 0x88));
     static readonly SolidColorBrush ManageTitleDisabled = new(Color.FromArgb(0xFF, 0x55, 0x55, 0x55));
@@ -3380,6 +3753,7 @@ public sealed partial class DashboardView : UserControl
 
     void OnGameRowTapped(long id, int index)
     {
+        FocusSelf();
         bool additive = IsCtrlDown();
         bool range = IsShiftDown();
 
@@ -3753,7 +4127,9 @@ public sealed partial class DashboardView : UserControl
         }
     }
 
-    async void OnGameConnect(object sender, RoutedEventArgs e)
+    async void OnGameConnect(object sender, RoutedEventArgs e) => await ConnectGameAccountAsync();
+
+    async Task ConnectGameAccountAsync()
     {
         var game = _openGameId == null ? null : Vault.FindGame(_openGameId);
         if (game == null) return;

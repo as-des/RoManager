@@ -2,7 +2,9 @@
     x:Class="RoManager.App.Views.DashboardView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:RoManager.App.Controls">
+    xmlns:controls="using:RoManager.App.Controls"
+    IsTabStop="True"
+    UseSystemFocusVisuals="False">
 
     <Grid>
         <Grid.RowDefinitions>

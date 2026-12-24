@@ -15,6 +15,23 @@ public static class ChangelogData
 {
     public static readonly ChangelogEntry[] Entries =
     {
+        new("0.08", "25 декабря 2026", "December 25, 2026",
+            new[]
+            {
+                "В настройках убран устаревший блок «Столбцы таблицы»: таблица аккаунтов теперь всегда имеет компактный фиксированный вид.",
+                "Добавлены горячие клавиши: Ctrl+F — поиск, Ctrl+, — настройки, F5 — обновить данные, Esc — снять выделение или очистить поиск, стрелки — перемещение по списку, Space — переключить выделение, Ctrl+A — выделить все, Enter — запуск или подключение, Ctrl+D — избранное, Delete — удалить или отвязать.",
+                "Подсказки к поиску, кнопкам обновления, удаления и настроек показывают назначенные им сочетания клавиш.",
+                "Исправлена опечатка в истории обновлений 0.06.",
+                "Версия обновлена до 0.08.",
+            },
+            new[]
+            {
+                "Removed the outdated Table columns block from Settings: the account table now always keeps its compact fixed layout.",
+                "Added keyboard shortcuts: Ctrl+F search, Ctrl+, settings, F5 refresh data, Esc clear selection or search, arrows move through the list, Space toggles the row, Ctrl+A selects all, Enter launches or connects, Ctrl+D toggles favourite, Delete removes or unbinds.",
+                "Tooltips for search, refresh, delete and settings now show their shortcut keys.",
+                "Fixed a typo in the 0.06 changelog.",
+                "Version bumped to 0.08.",
+            }),
         new("0.07", "12 декабря 2026", "December 12, 2026",
             new[]
             {
@@ -44,7 +61,7 @@ public static class ChangelogData
                 "Аккаунты можно помечать: правый клик по строке добавляет метку, поиск и фильтр по меткам работают с ними же.",
                 "В списке аккаунтов появилась собственная колонка пометок: до двух чипов и счётчик «+N», вся подсказка — по наведению.",
                 "Фильтры по игре и по меткам объединены в одну карточку и могут применяться вместе.",
-                "Грибы изменения ширины столбцов теперь фиксируют только сам столбец и хранят его в пикселях.",
+                "Ручки изменения ширины столбцов теперь фиксируют только сам столбец и хранят его в пикселях.",
                 "История обновлений переработана: версия крупнее, рядом — дата, изменения чуть крупнее и читаемее.",
                 "Версия обновлена до 0.06.",
             },

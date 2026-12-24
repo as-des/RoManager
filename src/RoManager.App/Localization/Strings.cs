@@ -142,15 +142,6 @@ public sealed class Strings
         ["settings.speedHint"] = (
             "Скорость анимации от {0} до {1}; 1.00× — как в оригинале. Фон применяется сразу после сохранения.",
             "Animation speed from {0} to {1}; 1.00× is the original. The background applies right after saving."),
-        ["settings.columns"] = ("Столбцы таблицы", "Table columns"),
-        ["settings.colStatus"] = ("Столбец «Статус»", "Status column"),
-        ["settings.colActivity"] = ("Столбец «Активность»", "Activity column"),
-        ["settings.colLast"] = ("Столбец «Последний запуск»", "Last launch column"),
-        ["settings.colData"] = ("Столбец «Данные»", "Data column"),
-        ["settings.colAvatar"] = ("Столбец «Аватар»", "Avatar column"),
-        ["settings.columnsHint"] = (
-            "Скрытые столбцы можно вернуть в любой момент. Изменения применяются сразу.",
-            "Hidden columns can be restored at any time. Changes apply immediately."),
         ["settings.labelsTitle"] = ("Пометки аккаунтов", "Account labels"),
         ["settings.labelsHint"] = (
             "До 6 символов без пробелов. Пометки видны рядом с логином, добавляются правой кнопкой и ищутся в фильтре.",
@@ -218,6 +209,7 @@ public sealed class Strings
         ["dash.actions"] = ("Действия", "Actions"),
         ["dash.add"] = ("Добавить", "Add"),
         ["dash.refresh"] = ("Обновить данные", "Refresh data"),
+        ["dash.refreshHint"] = ("Для обновления выберите один аккаунт.", "Select one account to refresh."),
         ["dash.delete"] = ("Удалить", "Delete"),
         ["dash.manage"] = ("Управление аккаунтом", "Account management"),
         ["dash.game"] = ("Игра", "Game"),
